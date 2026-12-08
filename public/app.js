@@ -1,3 +1,4 @@
+import { districtGeometry, drawNepalAtlas } from './nepal-atlas.js';
 import { businessPage, adminPage } from './dashboard.js';
 
 export const main = document.querySelector('#main');
@@ -112,7 +113,7 @@ export async function refreshSession() {
 }
 function nav(page) {
   const tabs = [['explore','Explore'],['map','Map'],['saved','Saved'],['profile','Profile']];
-  const active = page === 'place' ? 'explore' : page;
+  const active = page === 'nepal' ? 'map' : page === 'place' ? 'explore' : page;
   const links = tabs.map(([key,label]) => '<a class="nav-link ' + (key === active ? 'active" aria-current="page' : '') + '" href="#' + key + '">' + icon(key) + esc(label) + '</a>').join('');
   document.querySelector('#desktop-nav').innerHTML = links;
   document.querySelector('#mobile-nav').innerHTML = links;
@@ -286,13 +287,14 @@ function card(place) {
   const open = place.open === null || place.open === undefined ? '' : '<span class="' + (place.open ? 'open' : '') + '">' + (place.open ? 'Open now' : 'Closed now') + '</span>';
   return '<article class="card"><a href="#place/' + place.id + '"><div class="card-image">' + placeArtwork(place) +
     (place.sponsored ? '<span class="badge amber">Sponsored</span>' : place.demo ? '<span class="badge">Demo</span>' :
-      place.editorial_rank ? '<span class="badge">Curated</span>' : '') +
+      place.district_guide ? '<span class="badge">District guide</span>' : place.editorial_rank ? '<span class="badge">Curated</span>' : '') +
     '</div><div class="card-content"><p class="fine">' + esc(category(place.category)) + '</p><h3>' + esc(place.name) + '</h3><div class="card-meta">' +
     (place.review_count ? '<span><span class="star">★</span> ' + place.rating.toFixed(1) + ' (' + place.review_count + ')</span>' :
       '<span>' + (place.editorial_rank ? 'No reviews yet' : 'New') + '</span>') +
     (Number.isFinite(place.km) ? '<span>· ' + place.km.toFixed(1) + ' km</span>' : '') +
     (open ? '<span>·</span>' + open : '') + '</div><p class="fine">' +
-    (place.price ? money(place.price) : place.editorial_rank ? 'Check local fees before visiting' : 'Free / price varies') + '</p></div></a></article>';
+    (place.price ? money(place.price) : place.district_guide ? 'Approximate town centre' :
+      place.editorial_rank ? 'Check local fees before visiting' : 'Free / price varies') + '</p></div></a></article>';
 }
 function cards(places) {
   return '<div class="cards">' + places.map(card).join('') + '</div>';
@@ -303,17 +305,99 @@ function expansion() {
   return '<button class="outline expand-search" type="button">Expand search to ' + next + ' km ' + icon('arrow') + '</button>';
 }
 let nepalFilters = {};
+let nepalMapPlaces = false;
 async function nepalPage(generation) {
-  const picks = await api('/nepal?' + new URLSearchParams(nepalFilters));
+  const districts = state.session.districts;
+  const { province, district, category: chosenCategory, q } = nepalFilters;
+  const target = districts.find(area => area.district === district);
+  const visibleDistricts = districts.filter(area => !province || area.province === province)
+    .sort((a,b) => a.district.localeCompare(b.district));
+  const [picks,geometry] = await Promise.all([
+    api('/nepal?' + new URLSearchParams(nepalFilters)),
+    districtGeometry().catch(() => null)
+  ]);
   if (generation !== currentRender) return;
-  main.innerHTML = '<div class="section-head"><div><h1>Explore Nepal</h1><p>Curated places across all seven provinces.</p></div><a class="outline" href="#explore">Back to nearby</a></div>' +
-    '<form class="form panel"><div class="form-grid">' + input('Search destinations','q','search',nepalFilters.q || '') +
-    select('Province','province',[['','All provinces'],...state.session.provinces.map(name => [name,name])],nepalFilters.province) +
-    select('Category','category',[['','All categories'],...state.session.categories.map(([key,label]) => [key,label])],nepalFilters.category) +
-    '</div><div><button class="primary">Show destinations</button></div></form><p class="fine spacer" role="status">' +
-    picks.length + (picks.length === 1 ? ' destination' : ' destinations') + '</p>' +
-    (picks.length ? cards(picks) : '<p class="empty">No curated destinations match this search.</p>');
-  form(main.querySelector('form'), values => { nepalFilters = values; return render(); });
+  const topSections = state.session.categories.filter(([key]) => !chosenCategory || key === chosenCategory).map(([key,label]) => {
+    const matching = picks.filter(place => place.category === key);
+    return '<section class="stack atlas-category"><h2>Top ' + esc(label) + '</h2>' +
+      (matching.length ? cards(matching.slice(0,5)) : '<p class="muted">No listed places in this category for the current filters.</p>') +
+      (chosenCategory && matching.length > 5 ? '<div class="stack"><h3>More ' + esc(label) + '</h3>' + cards(matching.slice(5)) + '</div>' : '') +
+      '</section>';
+  }).join('');
+  main.innerHTML = '<div class="section-head"><div><h1>Explore Nepal</h1><p>77 districts across seven provinces.</p></div><a class="outline" href="#explore">Back to nearby</a></div>' +
+    '<form class="form panel"><div class="form-grid">' + input('Search destinations','q','search',q || '') +
+    select('Province','province',[['','All provinces'],...state.session.provinces.map(name => [name,name])],province) +
+    select('District','district',[['','All districts'],...visibleDistricts.map(area => [area.district,area.district])],district) +
+    select('Category','category',[['','All categories'],...state.session.categories.map(([key,label]) => [key,label])],chosenCategory) +
+    '</div><div class="actions"><button class="primary">Show destinations</button>' +
+    ((province || district || chosenCategory || q) ? button('Reset filters','reset-nepal','ghost') : '') + '</div></form>' +
+    '<section class="panel stack spacer" aria-labelledby="atlas-title"><div class="section-head"><div><h2 id="atlas-title">Nepal district map</h2><p>' +
+    (target ? esc(target.district + ' · ' + target.province) : visibleDistricts.length + ' districts · Select a district to explore') +
+    '</p></div><div class="actions"><button type="button" class="chip ' + (!nepalMapPlaces ? 'on' : '') +
+    '" aria-pressed="' + !nepalMapPlaces + '" data-atlas="districts">Districts</button><button type="button" class="chip ' + (nepalMapPlaces ? 'on' : '') +
+    '" aria-pressed="' + nepalMapPlaces + '" data-atlas="places">Places</button>' +
+    (target ? button('Search nearby from district centre','district-nearby') : '') + '</div></div>' +
+    '<div class="atlas-layout"><div class="nepal-atlas" id="nepal-atlas">' + (geometry ? '' : '<p>The map is unavailable. Select a district from the list.</p>') +
+    '</div><div class="atlas-directory"><label for="district-lookup">Find a district</label><input class="standalone-input" id="district-lookup" type="search" placeholder="Search districts or towns">' +
+    '<p class="fine" id="district-count" role="status"></p><div id="atlas-list" class="atlas-list"></div></div></div>' +
+    '<p class="fine">District colours indicate provinces. Place pins follow the selected filters. Boundaries are simplified for orientation. ' +
+    '<a class="text-link" href="https://github.com/mesaugat/geoJSON-Nepal" target="_blank" rel="noopener">Boundary data</a></p></section>' +
+    '<div class="section-head spacer"><div><h2>Top places by category</h2><p role="status">' +
+    picks.length + (picks.length === 1 ? ' listed place' : ' listed places') +
+    ' · Editorial picks, listed venues, and clearly marked demo entries</p></div></div><div class="stack">' + topSections + '</div>' +
+    (!chosenCategory && picks.length ? '<details class="panel spacer"><summary>All ' + picks.length + ' listed places</summary>' + cards(picks) + '</details>' : '');
+  function choose(area) {
+    nepalFilters = { ...nepalFilters,province:area.province,district:area.district };
+    void render();
+  }
+  const map = main.querySelector('#nepal-atlas');
+  function draw() {
+    if (geometry) drawNepalAtlas(map,geometry,districts,picks,{ district,province,showPlaces:nepalMapPlaces,choose });
+  }
+  draw();
+  for (const toggle of main.querySelectorAll('[data-atlas]')) action(toggle,() => {
+    nepalMapPlaces = toggle.dataset.atlas === 'places';
+    for (const item of main.querySelectorAll('[data-atlas]')) {
+      const active = (item.dataset.atlas === 'places') === nepalMapPlaces;
+      item.classList.toggle('on',active);
+      item.setAttribute('aria-pressed',String(active));
+    }
+    draw();
+  });
+  const districtInput = main.querySelector('#district-lookup');
+  const directory = main.querySelector('#atlas-list');
+  function listDistricts() {
+    const lookup = districtInput.value.trim().toLowerCase();
+    const matches = visibleDistricts.filter(area => [area.district,area.name,area.aliases]
+      .some(value => value?.toLowerCase().includes(lookup)));
+    main.querySelector('#district-count').textContent = matches.length + ' of ' + visibleDistricts.length + ' districts';
+    directory.replaceChildren(...matches.map(area => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'outline';
+      item.textContent = area.district + ' · ' + area.province;
+      item.setAttribute('aria-pressed',String(district === area.district));
+      action(item,() => choose(area));
+      return item;
+    }));
+  }
+  listDistricts();
+  districtInput.oninput = listDistricts;
+  const filters = main.querySelector('form');
+  filters.elements.province.onchange = () => {
+    const values = Object.fromEntries(new FormData(filters));
+    nepalFilters = { ...values,district:'' };
+    void render();
+  };
+  form(filters,values => { nepalFilters = values; return render(); });
+  action(findAction(main,'reset-nepal'),() => { nepalFilters = {}; return render(); });
+  action(findAction(main,'district-nearby'),() => {
+    state.category = chosenCategory || '';
+    state.query = '';
+    state.open = false;
+    activateArea(target);
+    go('explore');
+  });
 }
 async function discoveryPage(page, generation) {
   const params = new URLSearchParams({ lat:state.area.lat,lon:state.area.lon,radius:state.radius,category:state.category,q:state.query,open:state.open ? 1 : 0,area:state.area.name });
@@ -329,7 +413,7 @@ async function discoveryPage(page, generation) {
     icon('search') + '<input name="q" type="search" placeholder="Try momos, coffee, or a viewpoint" aria-label="Search nearby places" value="' +
     esc(state.query) + '"><button class="primary">Search</button></form></div></section>' +
     (state.session.announcement ? '<p class="announcement">' + esc(state.session.announcement) + '</p>' : '') +
-    '<div class="section-head"><a class="outline" href="#nepal">' + icon('map') + 'Explore all of Nepal</a></div>' +
+    '<div class="section-head"><a class="outline" href="#nepal">' + icon('map') + 'Nepal map · 77 districts</a></div>' +
     (!savedLocal('askedLocation') && state.area.name === 'Kathmandu' ?
       '<div class="location-banner"><span>' + esc(state.session.onboarding || 'Use your current location to explore nearby.') + '</span>' +
       button('Use my location','first-location') + '</div>' : '') +

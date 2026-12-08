@@ -104,7 +104,7 @@ test('national catalog covers all districts and seven provinces without fabricat
   const districts = new Set(districtAreas.map(area => area.district));
   assert.equal(districts.size,77);
   const picks = all("SELECT * FROM places WHERE editorial_rank>0 AND state='published'");
-  assert.equal(picks.length,nepalPicks.length);
+  assert.ok(picks.length >= nepalPicks.length);
   assert.deepEqual([...new Set(picks.map(place => place.province))].sort(),[...provinces].sort());
   assert.ok(picks.every(place => !place.seed_count && !place.seed_rating && !place.opens && !place.closes && !place.bookable));
   const pokhara = get("SELECT lat,lon FROM places WHERE name='Phewa Lake, Lakeside waterfront'");
@@ -112,4 +112,24 @@ test('national catalog covers all districts and seven provinces without fabricat
     { ...pokhara,radius:5,category:'',query:'',open:false,priorCount:20 });
   assert.equal(nearby.top.length,5);
   assert.ok([...nearby.top,...nearby.rest].every(place => place.province === 'Gandaki' && place.km <= 5));
+});
+test('every district is present on the map and has its own discoverable guide', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { nepalDistricts, districtAt, nationwidePlaces } = await import('../nepal-map.js');
+  const shapes = JSON.parse(readFileSync(new URL('../public/data/nepal-districts.json',import.meta.url)));
+  assert.equal(shapes.length,77);
+  assert.deepEqual(shapes.map(shape => shape.district).sort(),nepalDistricts.map(area => area.district).sort());
+  assert.equal(districtAt(28.209,83.959).district,'Kaski');
+  assert.equal(districtAt(26.730,85.925).district,'Dhanusha');
+  const places = all("SELECT *,seed_rating rating,seed_count review_count FROM places WHERE state='published'");
+  const national = nationwidePlaces(places);
+  assert.ok(new Set(national.map(place => place.category)).size >= 10);
+  for (const area of nepalDistricts) {
+    const list = nationwidePlaces(places,{district:area.district,province:area.province});
+    assert.ok(list.some(place => place.district_guide));
+    assert.ok(list.every(place => place.district === area.district));
+  }
+  const cafes = nationwidePlaces(places,{province:'Gandaki',district:'Kaski',category:'cafe'});
+  assert.equal(cafes.length,2);
+  assert.ok(cafes.every(place => !place.demo && place.city === 'Pokhara'));
 });

@@ -162,3 +162,21 @@ details>summary{cursor:pointer;padding:8px 0;font-weight:750}
   .categories button{height:65px;width:74px;min-width:74px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.atlas-layout{display:grid;gap:14px}
+.nepal-atlas{overflow:hidden;border:1px solid var(--line);border-radius:16px;background:#eaf0ec;display:grid;align-items:center}
+.nepal-atlas svg{display:block;width:100%;height:auto;min-height:190px}
+.atlas-district{stroke:#507568;stroke-width:.7;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .2s}
+.atlas-district.dim{fill:#e1e9e4}
+.atlas-district:hover,.atlas-district:focus-visible,.atlas-district.selected{fill:#f4b740;stroke:#153b34;stroke-width:1.5;outline:none}
+.atlas-pin{fill:#153b34;stroke:white;stroke-width:1.2;pointer-events:none}
+.atlas-pin.demo{fill:#ad531e}
+.atlas-pin.guide{fill:#547d70}
+.atlas-hit{fill:transparent}
+.nepal-atlas a:hover .atlas-pin,.nepal-atlas a:focus-visible .atlas-pin{fill:#b36a00;stroke-width:3}
+.atlas-directory{display:grid;gap:7px;align-content:start}
+.atlas-directory label{font-weight:750}
+.atlas-list{display:grid;gap:5px;max-height:320px;overflow:auto;padding:4px}
+.atlas-list .outline{justify-content:flex-start;border-radius:10px;text-align:left}
+.atlas-list button[aria-pressed=true]{background:var(--sage);border-color:var(--forest)}
+.atlas-category{padding-block:16px;border-top:1px solid var(--line)}
+@media(min-width:850px){.atlas-layout{grid-template-columns:minmax(0,1fr) minmax(208px,250px)}}

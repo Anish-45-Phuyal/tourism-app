@@ -46,7 +46,7 @@ export function rank(places, options) {
   const matches = places.map(place => {
     const km = distance(lat, lon, place);
     const score = ((place.rating * place.review_count + 4.05 * priorCount) / (place.review_count + priorCount)) +
-      Math.min(place.recent, 10) * 0.015 - km * 0.045;
+      Math.min(place.recent, 10) * 0.015 - km * 0.045 - (place.district_guide ? 0.7 : 0);
     return { ...place, km, open: openNow(place), score };
   }).filter(place => place.km <= radius && (!category || place.category === category) &&
     (!open || place.open === true) && [place.name, place.city, place.address, place.description, place.category, place.province || '']

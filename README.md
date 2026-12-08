@@ -36,12 +36,13 @@ illustrative and the demo cards and ratings are labeled.
 
 ## Try the main journeys
 
-- **Explore all of Nepal:** Browse curated destinations by province, category,
-  or name. The area selector covers all 77 districts and additional visitor
-  hubs. District pins are approximate search centers. National picks are
-  editorial selections with no invented reviews, hours, or prices. Use
-  **Explore nearby** on a destination to search from its pin. Listings remain
-  a curated starting catalog, with coverage varying by area and category.
+- **Nepal map:** Select any of the 77 district boundaries or search the
+  directory. Switch to **Places** to show matching pins. Top places are
+  grouped by category and follow the province, district and search filters.
+  Every district has a guide marking an approximate town centre. Individual
+  attraction and business coverage varies by category and district.
+  The map uses a simplified [GeoJSON Nepal dataset](https://github.com/mesaugat/geoJSON-Nepal).
+  The [MIT license](public/data/NEPAL-BOUNDARIES-LICENSE.txt) is included.
 
 - **Traveler:** Open Explore, choose Cafés, then open a result. The Kathmandu
   demo area starts with three cafés within 5 km. Expansion is explicit.

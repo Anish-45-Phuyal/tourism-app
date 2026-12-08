@@ -5,6 +5,7 @@ import { get, run, all, setting, transaction } from './db.js';
 import { digest, randomToken, passwordHash, verifyPassword, verifyTotp, validPassword } from './auth.js';
 import { categories, areas, distance, rank, openNow } from './discovery.js';
 import { provinces } from './nepal.js';
+import { nepalDistricts, nationwidePlaces } from './nepal-map.js';
 import { availableSlots, createPayment, receiveSandboxWebhook, sandboxEnabled, simulate } from './payments.js';
 
 const activeCategories = () => JSON.parse(setting('categories') || 'null') || categories;
@@ -152,7 +153,7 @@ function throttle(ctx, key, max, seconds) {
 }
 
 route('GET','/api/session', ({user}) => ({
-  user: publicUser(user) || null, sandbox: sandboxEnabled(), categories:activeCategories(), areas:activeAreas(), provinces,
+  user: publicUser(user) || null, sandbox: sandboxEnabled(), categories:activeCategories(), areas:activeAreas(), provinces, districts:nepalDistricts,
   help:setting('help'), onboarding:setting('onboarding'),
   featured:{ name:setting('featuredName'),category:setting('featuredCategory') },
   radius: Number(setting('radius')), announcement: setting('announcement'),
@@ -197,14 +198,12 @@ route('GET','/api/discover', ctx => {
   return response;
 });
 route('GET','/api/nepal', ctx => {
-  const province = str(ctx.url.searchParams.get('province'),40);
-  const category = str(ctx.url.searchParams.get('category'),40);
-  const query = str(ctx.url.searchParams.get('q'),120).toLowerCase();
-  const picks = all(statsSql + ` WHERE p.state='published' AND p.editorial_rank>0 AND p.sponsored=0
-    AND (?='' OR p.province=?) AND (?='' OR p.category=?) ORDER BY p.editorial_rank,p.name`,
-  province,province,category,category);
-  return picks.filter(place => [place.name,place.city,place.province,place.description]
-    .some(value => value.toLowerCase().includes(query)));
+  return nationwidePlaces(all(statsSql + " WHERE p.state='published' AND p.sponsored=0"),{
+    province:str(ctx.url.searchParams.get('province'),40),
+    district:str(ctx.url.searchParams.get('district'),70),
+    category:str(ctx.url.searchParams.get('category'),40),
+    query:str(ctx.url.searchParams.get('q'),120)
+  });
 });
 route('GET','/api/places/:id', ctx => {
   const alias = get('SELECT destination FROM listing_aliases WHERE source=?',ctx.ids.id);
@@ -702,7 +701,7 @@ route('POST','/api/admin/refund/:id', ctx => {
 });
 
 const root = resolve('public');
-const media = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
+const media = { '.json':'application/json; charset=utf-8', '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
   '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.ttf':'font/ttf','.woff2':'font/woff2','.webmanifest':'application/manifest+json' };
 async function readBody(req) {
   if (!req.headers['content-type']?.startsWith('application/json')) fail(415,'Send JSON.');
