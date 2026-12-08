@@ -1,4 +1,9 @@
-# New Project
+# Tourism App
 
-This is a starting point for a new project in the Codex Cloud workspace.
-The project has no dependencies or build steps yet.
+A small Nepal travel guide. Search by destination, region, or activity to find
+ideas for a trip. The guide runs in the browser with no external dependencies.
+
+## Run locally
+
+From this checkout, run `python3 -m http.server 3000` and open
+`http://localhost:3000/`.
