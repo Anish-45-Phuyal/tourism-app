@@ -1,0 +1,527 @@
+import { businessPage, adminPage } from './dashboard.js';
+
+export const main = document.querySelector('#main');
+const modal = document.querySelector('#modal');
+const toastNode = document.querySelector('#toast');
+const areaButton = document.querySelector('#area-button');
+document.querySelector('.skip').onclick = event => {
+  event.preventDefault();
+  main.focus();
+};
+export const state = { session: null, area: null, radius: 5, category: '', query: '', open: false };
+let currentRender = 0;
+let toastTimer;
+let locPending = false;
+
+const icons = {
+  explore:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
+  saved:'<path d="M6 4h12v17l-6-4-6 4z"/>',
+  profile:'<circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
+  pin:'<path d="M19 10c0 4.3-7 10-7 10s-7-5.7-7-10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/>',
+  search:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/>',
+  visit:'<path d="M3 9h18L12 3 3 9Zm2 0v10m5-10v10m4-10v10m5-10v10M3 21h18"/>',
+  nature:'<path d="M2 20 9 7l4 7 3-5 6 11ZM7 11l2 2 2-2"/>',
+  food:'<path d="M5 3v7a3 3 0 0 0 6 0V3M8 3v18m10-18c-3 3-4 7-3 10h3m0-10v18"/>',
+  cafe:'<path d="M4 8h12v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zm12 1h2a3 3 0 0 1 0 6h-2M3 22h16M8 3v2m4-2v2"/>',
+  stay:'<path d="M3 19V5m18 14v-6H3m5 0V8h9a4 4 0 0 1 4 4m-16-2h1"/>',
+  night:'<path d="M4 4h16l-8 9zM12 13v7m-4 1h8"/>',
+  essentials:'<path d="m3 9 2 12h14l2-12Zm4 0 3-5m7 5-3-5M9 13v4m6-4v4"/>',
+  fashion:'<path d="m8 4 4 2 4-2 5 4-3 4-2-1v10H8V11l-2 1-3-4z"/>',
+  shops:'<path d="M4 10v11h16V10M3 10l2-6h14l2 6-3 2-3-2-3 2-3-2-3 2zM9 21v-6h6v6"/>',
+  activities:'<path d="m13 2-4 9H3l5 3-2 8 6-6 6 6-2-8 5-3h-6z"/>',
+  arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  list:'<path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1"/>',
+  target:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>'
+};
+export const icon = name => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (icons[name] || icons.pin) + '</svg>';
+export const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+export const money = value => 'NPR ' + Number(value).toLocaleString('en-NP');
+export const date = value => value ? new Intl.DateTimeFormat('en-NP', { dateStyle: 'medium', timeStyle: 'short', timeZone:'Asia/Kathmandu' })
+  .format(new Date(String(value).includes('T') ? value : value.replace(' ','T') + 'Z')) : '';
+export const category = key => state.session.categories.find(item => item[0] === key)?.[1] || key;
+export const stateLabel = key => ({ draft:'Draft', review:'Under review', published:'Published', changes:'Changes requested', suspended:'Suspended', archived:'Archived' }[key] || key);
+export function photo(src) {
+  return typeof src === 'string' && (/^\/images\/[a-z0-9-]+\.webp$/.test(src) || /^https:\/\//i.test(src)) ? esc(src) : '/images/trail.webp';
+}
+export async function api(path, body, method = 'POST') {
+  const response = await fetch('/api' + path, body === undefined ? {} : {
+    method, headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body)
+  });
+  const result = await response.json();
+  if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status });
+  return result;
+}
+export function toast(text) {
+  toastNode.textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastNode.textContent = ''; }, 4500);
+}
+export const go = path => { if (location.hash === '#' + path) void render(); else location.hash = path; };
+export function action(button, handler) {
+  button?.addEventListener('click', async () => {
+    button.disabled = true;
+    try { await handler(); } catch (error) { toast(error.message); }
+    finally { button.disabled = false; }
+  });
+}
+export function form(node, handler) {
+  node?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = event.submitter;
+    if (submit) submit.disabled = true;
+    const errorNode = node.querySelector('.form-error');
+    if (errorNode) errorNode.textContent = '';
+    try { await handler(Object.fromEntries(new FormData(node)), submit); }
+    catch (error) { if (errorNode) errorNode.textContent = error.message; else toast(error.message); }
+    finally { if (submit) submit.disabled = false; }
+  });
+}
+export function dialog(title, content) {
+  modal.innerHTML = '<div class="dialog-head"><h2 id="modal-title">' + esc(title) + '</h2><button class="outline close" aria-label="Close dialog">×</button></div>' + content;
+  modal.querySelector('.close').onclick = () => modal.close();
+  if (!modal.open) modal.showModal();
+  return modal;
+}
+export const closeDialog = () => modal.close();
+export function promptForm(title, fields, label, callback) {
+  const node = dialog(title,'<form class="form">' + fields + '<p class="form-error" role="alert"></p><button class="primary">' + esc(label) + '</button></form>');
+  form(node.querySelector('form'), async data => {
+    await callback(data);
+    closeDialog();
+  });
+}
+export const input = (label,name,type='text',value='',more='') => '<label>' + esc(label) +
+  '<input type="' + type + '" name="' + name + '" value="' + esc(value) + '" ' + more + '></label>';
+export const textarea = (label,name,value='',required=false) => '<label>' + esc(label) +
+  '<textarea name="' + name + '" maxlength="3000" ' + (required ? 'required' : '') + '>' + esc(value) + '</textarea></label>';
+export const select = (label,name,options,value='') => '<label>' + esc(label) + '<select name="' + name + '">' +
+  options.map(([key,text]) => '<option value="' + esc(key) + '" ' + (String(key) === String(value) ? 'selected' : '') + '>' + esc(text) + '</option>').join('') + '</select></label>';
+export const check = (label,name,on=false) => '<label class="check"><input type="checkbox" name="' + name + '" ' + (on ? 'checked' : '') + '>' + esc(label) + '</label>';
+export const button = (label,id,style='outline') => '<button class="' + style + '" type="button" data-action="' + id + '">' + esc(label) + '</button>';
+export const findAction = (root,id) => root.querySelector('[data-action="' + id + '"]');
+export const reasonField = () => textarea('Reason','reason','',true);
+export function savedLocal(key) {
+  try { return JSON.parse(localStorage.getItem('roamly:' + key)); } catch { return null; }
+}
+function setLocal(key,value) {
+  try { localStorage.setItem('roamly:' + key,JSON.stringify(value)); } catch {}
+}
+export async function refreshSession() {
+  state.session = await api('/session');
+}
+function nav(page) {
+  const tabs = [['explore','Explore'],['map','Map'],['saved','Saved'],['profile','Profile']];
+  const active = page === 'place' ? 'explore' : page;
+  const links = tabs.map(([key,label]) => '<a class="nav-link ' + (key === active ? 'active" aria-current="page' : '') + '" href="#' + key + '">' + icon(key) + esc(label) + '</a>').join('');
+  document.querySelector('#desktop-nav').innerHTML = links;
+  document.querySelector('#mobile-nav').innerHTML = links;
+  areaButton.innerHTML = icon('pin') + '<span>' + esc(state.area.label) + '</span> <span aria-hidden="true">⌄</span>';
+  areaButton.setAttribute('aria-label','Change area: ' + state.area.label);
+}
+function activateArea(area) {
+  state.area = area;
+  state.radius = state.session.radius;
+  setLocal('area',area);
+  closeDialog();
+  void render();
+}
+function locate(quiet = false) {
+  if (locPending) return;
+  if (!navigator.geolocation) {
+    if (!quiet) toast('Location is unavailable. Choose an area or drop a pin.');
+    return;
+  }
+  locPending = true;
+  navigator.geolocation.getCurrentPosition(position => {
+    locPending = false;
+    activateArea({ name:'Current location',label:'Current location',lat:position.coords.latitude,lon:position.coords.longitude });
+  }, () => {
+    locPending = false;
+    if (!quiet) {
+      const note = modal.querySelector('#geo-note');
+      if (modal.open && note) note.textContent = 'Location is unavailable. Search a neighborhood or drop a pin below.';
+      else toast('Location is unavailable. You can choose an area manually.');
+    }
+  }, { timeout:8000,maximumAge:0,enableHighAccuracy:false });
+}
+function locationDialog() {
+  const node = dialog('Choose an area','<div class="stack"><p id="geo-note">Use your location to find worthwhile places close by.</p>' +
+    button('Use my location','locate','primary') + '<label>Search Kathmandu Valley<input class="standalone-input" id="area-search" type="search" placeholder="Try Patan or Thamel"></label>' +
+    '<div class="actions" id="area-results"></div><details><summary>Drop a pin</summary><div id="pin-map"></div><form class="form spacer"><div class="form-grid">' +
+    input('Latitude','lat','number',state.area.lat,'step="any" required min="-90" max="90"') +
+    input('Longitude','lon','number',state.area.lon,'step="any" required min="-180" max="180"') +
+    '</div><p class="fine">Tap on the map to set the coordinates, then explore that area.</p><button class="primary">Explore this pin</button></form></details></div>');
+  action(findAction(node,'locate'),() => { setLocal('askedLocation',true); locate(); });
+  const field = node.querySelector('#area-search');
+  const results = node.querySelector('#area-results');
+  const localForm = node.querySelector('form');
+  function showAreas() {
+    const matches = state.session.areas.filter(area => (area.label + ' ' + area.name).toLowerCase().includes(field.value.trim().toLowerCase()));
+    results.innerHTML = matches.length ? matches.map(area => button(area.name,'area-' + state.session.areas.indexOf(area))).join('') : '<p class="muted">No matching area. You can drop a pin instead.</p>';
+    for (const item of matches) action(findAction(results,'area-' + state.session.areas.indexOf(item)),() => activateArea(item));
+  }
+  showAreas();
+  field.oninput = showAreas;
+  const pin = node.querySelector('details');
+  pin.addEventListener('toggle',() => {
+    if (!pin.open) return;
+    mapView(node.querySelector('#pin-map'), state.area, [], { small:true,onPick:(lat,lon) => {
+      localForm.elements.lat.value = lat.toFixed(5);
+      localForm.elements.lon.value = lon.toFixed(5);
+    }});
+  });
+  form(localForm, data => activateArea({ name:'Dropped pin',label:'Dropped pin',lat:Number(data.lat),lon:Number(data.lon) }));
+}
+areaButton.onclick = locationDialog;
+function coordinates(lat,lon,zoom) {
+  const adjusted = Math.max(-85,Math.min(85,lat))*Math.PI/180;
+  const scale = (2 ** zoom) * 256;
+  return [(lon+180)/360*scale,(1-Math.asinh(Math.tan(adjusted))/Math.PI)/2*scale];
+}
+export function mapView(host, center, places, { small = false, radius = 5, onPick } = {}) {
+  host.innerHTML = '<div class="map' + (small ? ' small' : '') + '" aria-label="Map"><span class="map-key">' + esc(center.label || center.name || 'Map pin') + '</span><span class="map-offline" hidden>Map tiles unavailable · pins use real coordinates</span><a class="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>';
+  const map = host.firstElementChild;
+  const zoom = small ? 14 : radius > 50 ? 9 : radius > 20 ? 10 : radius > 9 ? 11 : 12;
+  const [cx,cy] = coordinates(center.lat,center.lon,zoom);
+  let offsetX;
+  let offsetY;
+  const draw = () => {
+    const w = map.clientWidth;
+    const h = map.clientHeight;
+    if (!w || !h || map.dataset.width === String(w)) return;
+    map.dataset.width = String(w);
+    offsetX = cx-w/2;
+    offsetY = cy-h/2;
+    map.querySelectorAll('.tile,.marker').forEach(item => item.remove());
+    const n = 2 ** zoom;
+    for (let x=Math.floor(offsetX/256); x<=Math.floor((offsetX+w)/256);x++) {
+      for (let y=Math.floor(offsetY/256);y<=Math.floor((offsetY+h)/256);y++) {
+        if (y<0 || y>=n) continue;
+        const tile = document.createElement('img');
+        tile.alt = '';
+        tile.className = 'tile';
+        tile.referrerPolicy = 'strict-origin-when-cross-origin';
+        tile.src = 'https://tile.openstreetmap.org/' + zoom + '/' + ((x%n+n)%n) + '/' + y + '.png';
+        tile.onerror = () => {
+          map.querySelector('.map-offline').hidden = false;
+          tile.remove();
+        };
+        tile.style.left = (x*256-offsetX) + 'px';
+        tile.style.top = (y*256-offsetY) + 'px';
+        map.append(tile);
+      }
+    }
+    const marker = document.createElement('span');
+    marker.className = 'marker center';
+    marker.style.left = '50%';
+    marker.style.top = '50%';
+    marker.innerHTML = icon('pin');
+    map.append(marker);
+    for (const [index,place] of places.entries()) {
+      const [x,y] = coordinates(place.lat,place.lon,zoom);
+      if (x-offsetX < 8 || x-offsetX > w-8 || y-offsetY < 8 || y-offsetY > h-8) continue;
+      const link = document.createElement('a');
+      link.className = 'marker';
+      link.href = '#place/' + place.id;
+      link.setAttribute('aria-label',place.name);
+      link.style.left = (x-offsetX) + 'px';
+      link.style.top = (y-offsetY) + 'px';
+      link.textContent = index + 1;
+      map.append(link);
+    }
+    if (onPick) map.onclick = event => {
+      if (event.target.closest('a')) return;
+      const bounds = map.getBoundingClientRect();
+      const factor = 256 * 2 ** zoom;
+      const lon = ((event.clientX - bounds.left + offsetX)/factor)*360-180;
+      const lat = Math.atan(Math.sinh(Math.PI*(1-2*(event.clientY-bounds.top+offsetY)/factor)))*180/Math.PI;
+      onPick(lat,lon);
+      marker.style.left = (event.clientX - bounds.left) + 'px';
+      marker.style.top = (event.clientY - bounds.top) + 'px';
+    };
+  };
+  draw();
+  if (!map.clientWidth) requestAnimationFrame(draw);
+}
+function signIn(next) {
+  return authDialog(false,next);
+}
+export function needUser(next) {
+  if (state.session.user) return true;
+  signIn(next);
+  return false;
+}
+function authDialog(register, next) {
+  const node = dialog(register ? 'Create a Roamly account' : 'Sign in to Roamly', '<form class="form">' +
+    (register ? input('Name','name','text','','required autocomplete="name"') : '') +
+    input('Email','email','email','','required autocomplete="email"') +
+    input('Password','password','password','','required minlength="12" maxlength="200" autocomplete="' + (register ? 'new-password' : 'current-password') + '"') +
+    (register ? '' : '<details><summary>Super Admin verification</summary>' + input('Authenticator code','code','text','','inputmode="numeric" maxlength="6" autocomplete="one-time-code"') + '</details>') +
+    '<p class="form-error" role="alert"></p><button class="primary">' + (register ? 'Create account' : 'Sign in') + '</button></form><div class="spacer">' +
+    button(register ? 'Already have an account? Sign in' : 'Create an account','auth-switch','ghost') + '</div>');
+  action(findAction(node,'auth-switch'),() => authDialog(!register,next));
+  form(node.querySelector('form'),async data => {
+    await api(register ? '/register' : '/login',data);
+    closeDialog();
+    await refreshSession();
+    await render();
+    if (next) await next();
+  });
+}
+function card(place) {
+  const open = place.open === null || place.open === undefined ? '' : '<span class="' + (place.open ? 'open' : '') + '">' + (place.open ? 'Open now' : 'Closed now') + '</span>';
+  return '<article class="card"><a href="#place/' + place.id + '"><div class="card-image"><img loading="lazy" alt="" src="' + photo(place.photo) + '">' +
+    (place.sponsored ? '<span class="badge amber">Sponsored</span>' : place.demo ? '<span class="badge">Demo</span>' : '') +
+    '</div><div class="card-content"><p class="fine">' + esc(category(place.category)) + '</p><h3>' + esc(place.name) + '</h3><div class="card-meta">' +
+    (place.review_count ? '<span><span class="star">★</span> ' + place.rating.toFixed(1) + ' (' + place.review_count + ')</span>' : '<span>New</span>') +
+    (Number.isFinite(place.km) ? '<span>· ' + place.km.toFixed(1) + ' km</span>' : '') +
+    (open ? '<span>·</span>' + open : '') + '</div><p class="fine">' + (place.price ? money(place.price) : 'Free / price varies') + '</p></div></a></article>';
+}
+function cards(places) {
+  return '<div class="cards">' + places.map(card).join('') + '</div>';
+}
+function expansion() {
+  if (state.radius >= 100) return '';
+  const next = Math.min(state.radius * 2,100);
+  return '<button class="outline expand-search" type="button">Expand search to ' + next + ' km ' + icon('arrow') + '</button>';
+}
+async function discoveryPage(page, generation) {
+  const params = new URLSearchParams({ lat:state.area.lat,lon:state.area.lon,radius:state.radius,category:state.category,q:state.query,open:state.open ? 1 : 0,area:state.area.name });
+  const result = await api('/discover?' + params);
+  if (generation !== currentRender) return;
+  const display = [...result.top,...result.rest,...result.sponsored];
+  const featured = state.session.featured;
+  const collection = !state.category && !state.query && featured?.name ?
+    [...result.top,...result.rest].filter(place => place.category === featured.category).slice(0,4) : [];
+  const filterTitle = state.category ? 'Top ' + (result.top.length || 'results') + ' · ' + category(state.category) : 'Top 5 Near You';
+  main.innerHTML = '<section class="hero"><img class="hero-image" alt="" src="/images/stupa.webp"><div class="hero-copy"><span class="location-note">' + icon('pin') + esc(state.area.label) +
+    '</span><h1>Find somewhere<br>worth going.</h1><p>Explore places, food, and things to do near you.</p><form class="search" role="search">' +
+    icon('search') + '<input name="q" type="search" placeholder="Try momos, coffee, or a viewpoint" aria-label="Search nearby places" value="' +
+    esc(state.query) + '"><button class="primary">Search</button></form></div></section>' +
+    (state.session.announcement ? '<p class="announcement">' + esc(state.session.announcement) + '</p>' : '') +
+    (!savedLocal('askedLocation') && state.area.name === 'Kathmandu' ?
+      '<div class="location-banner"><span>' + esc(state.session.onboarding || 'Use your current location to explore nearby.') + '</span>' +
+      button('Use my location','first-location') + '</div>' : '') +
+    '<nav class="categories" aria-label="Place categories">' + [['','All', '', ''],...state.session.categories].map(([key,label]) =>
+      '<button type="button" data-category="' + esc(key) + '" aria-pressed="' + (state.category === key) + '">' + icon(key || 'explore') + esc(label) + '</button>').join('') +
+    '</nav><section aria-labelledby="top-title"><div class="section-head"><div><h2 id="top-title">' + esc(filterTitle) +
+    '</h2><p>Within ' + state.radius + ' km · straight-line distance</p></div>' + (result.top.length < 5 ? expansion() : '') + '</div>' +
+    (page === 'map' ? '<div id="map-view"></div>' : result.top.length ? cards(result.top) : '<p class="empty">No nearby places match these filters.</p>') +
+    '</section><div class="filters"><button id="open-now" class="chip ' + (state.open ? 'on' : '') + '" aria-pressed="' + state.open + '">Open now</button>' +
+    (state.query ? button('Clear search','clear-search','ghost') : '') +
+    (state.radius !== state.session.radius ? button('Reset radius','reset-radius','ghost') : '') +
+    '<a class="outline push" href="#' + (page === 'map' ? 'explore' : 'map') + '">' + icon(page === 'map' ? 'list' : 'map') + (page === 'map' ? 'List view' : 'Map view') + '</a></div>' +
+    (page === 'map' ? (display.length ? '<section><div class="section-head"><h2>Places on the map</h2></div>' + cards(display) + '</section>' :
+      '<p class="empty">No places match these filters. Expand the radius or change the area.</p>') :
+      (result.rest.length ? '<section class="spacer"><div class="section-head"><h2>More nearby</h2></div>' + cards(result.rest) + '</section>' : '') +
+      (collection.length ? '<section class="spacer"><div class="section-head"><h2>' + esc(featured.name) + '</h2></div>' + cards(collection) + '</section>' : '') +
+      (result.sponsored.length ? '<section class="spacer"><div class="section-head"><h2>Sponsored</h2></div>' + cards(result.sponsored) + '</section>' : ''));
+  if (page === 'map') mapView(main.querySelector('#map-view'),state.area,display,{radius:state.radius});
+  const categoryBar = main.querySelector('.categories');
+  const activeCategory = categoryBar.querySelector('[aria-pressed=true]');
+  if (activeCategory) categoryBar.scrollLeft = Math.max(0,activeCategory.offsetLeft - categoryBar.offsetLeft - categoryBar.clientWidth / 3);
+  form(main.querySelector('.search'), data => { state.query = data.q.trim(); return render(); });
+  for (const item of main.querySelectorAll('[data-category]')) action(item,() => { state.category = item.dataset.category; return render(); });
+  for (const item of main.querySelectorAll('.expand-search')) action(item,() => { state.radius = Math.min(state.radius * 2,100); return render(); });
+  action(main.querySelector('#open-now'),() => { state.open = !state.open; return render(); });
+  action(findAction(main,'clear-search'),() => { state.query = ''; return render(); });
+  action(findAction(main,'reset-radius'),() => { state.radius = state.session.radius; return render(); });
+  action(findAction(main,'first-location'),() => { setLocal('askedLocation',true); locate(); });
+}
+export function report(kind,target) {
+  if (!needUser(() => report(kind,target))) return;
+  promptForm('Report ' + (kind === 'review-report' ? 'a review' : 'a listing'),reasonField(),'Send report',async data => {
+    await api('/report',{ kind,target,reason:data.reason });
+    toast('Report sent for moderation.');
+  });
+}
+function directions(place) {
+  return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(place.lat + ',' + place.lon);
+}
+async function placePage(id,generation) {
+  const place = await api('/places/' + id);
+  if (generation !== currentRender) return;
+  if (place.redirect) return go('place/' + place.redirect);
+  const user = state.session.user;
+  const own = place.reviews.find(review => review.user_id === user?.id);
+  const addReview = () => {
+    if (!needUser(() => go('place/' + id))) return;
+    promptForm(own ? 'Edit your review' : 'Write a review',
+      select('Rating','stars',[[5,'5 stars'],[4,'4 stars'],[3,'3 stars'],[2,'2 stars'],[1,'1 star']],own?.stars || 5) +
+      textarea('Review','body',own?.body || '',true) + input('Photo URL (optional)','photo','url',own?.photo || ''),'Publish review',
+      async data => { await api('/places/' + id + '/review',data); await render(); toast('Review published.'); });
+  };
+  const breakdown = [5,4,3,2,1].map(stars => {
+    const total = place.reviews.filter(item => item.stars === stars).length;
+    return '<label>' + stars + ' <progress value="' + total + '" max="' + Math.max(place.reviews.length,1) + '"></progress><span>' + total + '</span></label>';
+  }).join('');
+  const slots = place.slots.filter(slot => slot.remaining > 0);
+  main.innerHTML = '<a class="text-link" href="#explore">← Back to Explore</a><div class="spacer"><img class="detail-photo" alt="" src="' + photo(place.photo) + '"></div>' +
+    '<div class="detail-summary"><div class="row"><span class="badge">' + esc(category(place.category)) + '</span>' +
+    (place.demo ? '<span class="badge amber">Demo listing</span>' : '') + (place.sponsored ? '<span class="badge amber">Sponsored</span>' : '') +
+    '</div><h1 class="detail-title">' + esc(place.name) + '</h1><p class="muted">' + esc(place.address + ', ' + place.city) + '</p><div class="actions">' +
+    '<a class="primary" data-track="directions" href="' + directions(place) + '" target="_blank" rel="noopener">' + icon('pin') + 'Directions</a>' +
+    (place.bookable && slots.length && state.session.sandbox ? button('Book','book','primary') : '') +
+    (place.phone ? '<a class="outline" data-track="contact" href="tel:' + esc(place.phone) + '">Call ' + esc(place.phone) + '</a>' : '') +
+    (place.website ? '<a class="outline" data-track="contact" target="_blank" rel="noopener" href="' + esc(place.website) + '">Website</a>' : '') +
+    button(place.saved ? 'Remove from My Day' : 'Save to My Day','save') + '</div></div>' +
+    '<div class="detail-layout"><div class="stack"><section class="panel stack"><h2>About this place</h2><p>' + esc(place.description) + '</p>' +
+    (place.amenities ? '<p><strong>Amenities</strong> ' + esc(place.amenities) + '</p>' : '') +
+    (place.offer ? '<p class="badge amber">' + esc(place.offer) + '</p>' : '') + '</section><section class="panel stack"><div class="section-head"><div><h2>Reviews</h2><p>' +
+    (place.review_count ? place.rating.toFixed(1) + ' ★ · ' + place.review_count + ' ratings' : 'No ratings yet') + '</p></div>' + button(own ? 'Edit review' : 'Write review','review') + '</div>' +
+    (place.demo ? '<p class="fine">Demo ratings are illustrative. The breakdown counts reviews posted here.</p>' : '') + '<div class="breakdown" aria-label="Rating breakdown">' + breakdown + '</div>' +
+    place.reviews.map(review => '<article class="review"><div class="row"><strong>' + esc(review.name) + '</strong><span class="star">' + '★'.repeat(review.stars) + '</span>' +
+    (review.verified ? '<span class="badge">Verified booking</span>' : '') + '</div><p class="fine">' + esc(date(review.created)) + '</p><p>' + esc(review.body) + '</p>' +
+    (review.photo ? '<img src="' + photo(review.photo) + '" alt="Review photo">' : '') + (review.reply ? '<p class="reply"><strong>Owner reply</strong><br>' + esc(review.reply) + '</p>' : '') +
+    '<div class="actions">' + (review.user_id === user?.id ? button('Delete my review','delete-review') : button('Report review','report-' + review.id,'ghost')) + '</div></article>').join('') +
+    '</section></div><aside class="panel stack"><h2>Visit details</h2><p><strong>Price</strong> ' + (place.price ? 'From ' + money(place.price) : 'Free / price varies') +
+    '</p><p><strong>Hours</strong> ' + (place.opens && place.closes ? (place.opens === place.closes ? 'Open 24 hours' : esc(place.opens + '–' + place.closes)) : 'Hours unavailable') +
+    '</p><div id="detail-map"></div>' + button('Report listing','report-listing','ghost') +
+    (!place.business_id && !['visit','nature'].includes(place.category) ? button('Claim this business','claim','ghost') : '') + '</aside></div>';
+  mapView(main.querySelector('#detail-map'),place,[],{small:true});
+  for (const item of main.querySelectorAll('[data-track]')) item.onclick = () => { void api('/places/' + id + '/activity',{kind:item.dataset.track}).catch(() => {}); };
+  const save = async () => {
+    if (!needUser(save)) return;
+    await api('/places/' + id + '/save',{saved:!place.saved});
+    await render();
+    toast(place.saved ? 'Removed from My Day.' : 'Saved to My Day.');
+  };
+  action(findAction(main,'save'),save);
+  action(findAction(main,'review'),addReview);
+  action(findAction(main,'delete-review'),() => promptForm('Delete your review','<p>Your rating will be removed from this listing.</p>','Delete review',async () => {
+    await api('/places/' + id + '/review',{},'DELETE'); await render();
+  }));
+  action(findAction(main,'report-listing'),() => report('listing-report',id));
+  for (const review of place.reviews) action(findAction(main,'report-' + review.id),() => report('review-report',review.id));
+  action(findAction(main,'claim'),async () => {
+    if (!needUser()) return;
+    if (!state.session.business) return toast('Apply for business access from your profile first.');
+    const businesses = await api('/business');
+    promptForm('Claim this business',select('Business','business',businesses.filter(item => item.role === 'owner').map(item => [item.id,item.name])) +
+      textarea('Evidence of ownership','reason','',true),'Submit claim',async data => {
+      await api('/places/' + id + '/claim',data);
+      toast('Claim sent for review.');
+    });
+  });
+  const book = () => {
+    if (!needUser(book)) return;
+    promptForm('Reserve a time',select('Available time in Nepal','slot',slots.map(slot => [slot.id,date(slot.starts) + ' · ' + slot.remaining + ' remaining'])) +
+      input('Coupon (optional)','coupon','text','','maxlength="32"') +
+      '<p class="fine">Sandbox booking · ' + money(place.price) + ' · No funds move.</p>','Continue to sandbox checkout',async data => {
+      const payment = await api('/book',data);
+      go('payment/' + payment.id);
+    });
+  };
+  action(findAction(main,'book'),book);
+}
+async function savedPage(generation) {
+  if (!state.session.user) return guestPage('My Day','Sign in to save places and plan a local outing.');
+  const saved = await api('/saved');
+  if (generation !== currentRender) return;
+  main.innerHTML = '<div class="section-head"><div><h1>My Day</h1><p>Your saved places for a local outing.</p></div><a class="outline" href="#explore">Explore nearby</a></div>' +
+    (saved.length ? cards(saved) : '<p class="empty">Your list is empty. Save a place from its detail page.</p>');
+}
+function guestPage(title,description) {
+  main.innerHTML = '<div class="panel stack"><h1>' + esc(title) + '</h1><p>' + esc(description) + '</p><div class="actions">' +
+    button('Sign in','sign-in','primary') + button('Create an account','register') + '</div></div>';
+  action(findAction(main,'sign-in'),() => signIn());
+  action(findAction(main,'register'),() => authDialog(true));
+}
+async function profilePage(generation) {
+  const user = state.session.user;
+  if (!user) return guestPage('Your profile','Sign in to keep track of trips, reviews, and bookings.');
+  const profile = await api('/profile');
+  if (generation !== currentRender) return;
+  main.innerHTML = '<div class="stack"><section class="panel stack"><h1>' + esc(user.name) + '</h1><p class="muted">' + esc(user.email) +
+    '</p><div class="actions">' + (state.session.business ? '<a class="primary" href="#business">Business Dashboard</a>' : button('Apply for business access','apply')) +
+    (['admin','moderator','finance','support'].includes(user.role) ? '<a class="primary" href="#admin">Command Center</a>' : '') +
+    button('Suggest a public place','suggest') + button('Contact support','support') + button('Sign out','logout','ghost') + '</div>' +
+    (state.session.help ? '<details><summary>Help</summary><p>' + esc(state.session.help) + '</p></details>' : '') + '</section>' +
+    '<section class="panel stack"><h2>Bookings</h2>' + (profile.bookings.length ? profile.bookings.map(item =>
+      '<div class="dash-card"><strong>' + esc(item.name) + '</strong><p>' + esc(date(item.starts)) + ' · ' + money(item.amount) + ' · ' + esc(item.state) +
+      '</p><div class="actions">' + (item.state === 'pending' ? '<a class="outline" href="#payment/' + item.payment_id + '">Continue payment</a>' : '') +
+      (item.state === 'confirmed' ? button('Cancel booking','cancel-' + item.id) : '') + '</div></div>').join('') : '<p class="muted">You have no bookings.</p>') +
+    '</section>' + (profile.moderatedReviews.length ? '<section class="panel stack"><h2>Moderated reviews</h2>' +
+      profile.moderatedReviews.map(item => '<div class="dash-card"><strong>' + esc(item.name) + '</strong><p>' + esc(item.body) + '</p><div>' +
+        button('Appeal review decision','appeal-' + item.id) + '</div></div>').join('') + '</section>' : '') +
+    '<section class="panel stack"><h2>Requests and notifications</h2>' +
+    [...profile.requests.map(item => ({message:item.kind + ' · ' + item.state + (item.reason ? ' · ' + item.reason : ''),created:item.created})),
+      ...profile.notifications].map(item => '<div class="dash-card"><p>' + esc(item.message) + '</p><p class="fine">' + esc(date(item.created)) + '</p></div>').join('') +
+    (!profile.notifications.length && !profile.requests.length ? '<p class="muted">No updates yet.</p>' : '') + '</section></div>';
+  action(findAction(main,'logout'),async () => { await api('/logout',{}); await refreshSession(); await render(); });
+  for (const item of profile.moderatedReviews) action(findAction(main,'appeal-' + item.id),() =>
+    promptForm('Appeal the review decision',reasonField(),'Send appeal',async data => {
+      await api('/reviews/' + item.id + '/appeal',data);
+      await render();
+      toast('Appeal sent for review.');
+    }));
+  action(findAction(main,'apply'),() => promptForm('Apply for business access',input('Business name','name','text','','required'),'Submit application',async data => {
+    await api('/application',data); await render(); toast('Application sent.');
+  }));
+  action(findAction(main,'support'),() => promptForm('Contact support',textarea('How can we help? Include the record or report ID if you have one.','reason','',true),'Send to support',async data => {
+    await api('/support',data); await render(); toast('Support request sent.');
+  }));
+  action(findAction(main,'suggest'),() => promptForm('Suggest a public place',
+    input('Place name','name','text','','required') + select('Category','category',[['visit','Sightseeing'],['nature','Nature'],['activities','Activities']]) +
+    input('City','city','text',state.area.name,'required') + input('Address','address','text','','required') +
+    '<div class="form-grid">' + input('Latitude','lat','number',state.area.lat,'step="any" required') +
+    input('Longitude','lon','number',state.area.lon,'step="any" required') + '</div>' +
+    textarea('Description','description','',true) + input('Photo URL (optional)','photo','url'),'Send suggestion',async data => {
+      await api('/suggest',data); await render(); toast('Suggestion sent for moderation.');
+    }));
+  for (const item of profile.bookings) action(findAction(main,'cancel-' + item.id),() => promptForm('Cancel booking',
+    '<p>This releases your spot and creates a refund request for review.</p>','Cancel booking',async () => {
+      await api('/bookings/' + item.id + '/status',{state:'canceled'}); await render();
+    }));
+}
+async function paymentPage(id,generation) {
+  const payment = await api('/payment/' + id);
+  if (generation !== currentRender) return;
+  main.innerHTML = '<section class="panel stack"><div><span class="badge amber">Local sandbox · no real charge</span></div><h1>Sandbox checkout</h1><p>' +
+    esc(payment.kind) + ' · ' + money(payment.amount) + (payment.discount ? ' after ' + money(payment.discount) + ' discount' : '') +
+    '</p><p role="status"><strong>Payment status</strong> ' + esc(payment.state) + '</p>' +
+    (payment.state === 'succeeded' ? '<p class="fine">Sandbox receipt #' + payment.id + ' · ' + esc(date(payment.created)) + '</p>' : '') + '<div class="actions">' +
+    (payment.state === 'pending' ? [['succeeded','Simulate successful payment'],['failed','Simulate failure'],['canceled','Cancel payment'],['expired','Simulate expiry']]
+      .map(([key,label]) => button(label,key,key === 'succeeded' ? 'primary' : 'outline')).join('') : '<a class="primary" href="#profile">View bookings and updates</a>') + '</div></section>';
+  for (const outcome of ['succeeded','failed','canceled','expired']) action(findAction(main,outcome),async () => {
+    await api('/payment/' + id + '/simulate',{outcome}); await render();
+  });
+}
+export async function render() {
+  const generation = ++currentRender;
+  const [page,id] = (location.hash.slice(1) || 'explore').split('/');
+  nav(page);
+  try {
+    if (page === 'explore' || page === 'map') await discoveryPage(page,generation);
+    else if (page === 'place' && /^\d+$/.test(id)) await placePage(id,generation);
+    else if (page === 'saved') await savedPage(generation);
+    else if (page === 'profile') await profilePage(generation);
+    else if (page === 'payment' && /^\d+$/.test(id)) await paymentPage(id,generation);
+    else if (page === 'business') await businessPage(() => generation === currentRender);
+    else if (page === 'admin') await adminPage(() => generation === currentRender);
+    else go('explore');
+  } catch (error) {
+    if (generation !== currentRender) return;
+    if (error.status === 401) guestPage('Sign in to continue',error.message);
+    else main.innerHTML = '<section class="panel stack"><h1>' + (error.status === 403 ? 'Access denied' : 'Unable to load this page') +
+      '</h1><p>' + esc(error.message) + '</p><div><a class="outline" href="#explore">Back to Explore</a></div></section>';
+  }
+}
+async function start() {
+  try {
+    await refreshSession();
+    state.area = savedLocal('area') || state.session.areas[0];
+    state.radius = state.session.radius;
+    window.addEventListener('hashchange', () => { window.scrollTo(0,0); void render(); });
+    await render();
+    if (navigator.permissions) {
+      const permission = await navigator.permissions.query({name:'geolocation'}).catch(() => null);
+      if (permission?.state === 'granted') locate(true);
+    }
+    if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {});
+  } catch {
+    main.innerHTML = '<section class="panel stack"><h1>Roamly is offline</h1><p>Connect to the server and reload to browse places.</p></section>';
+  }
+}
+void start();

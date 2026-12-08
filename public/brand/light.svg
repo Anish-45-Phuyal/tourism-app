@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 325 96" fill="#faf7f0"><title>Roamly</title><mask id="trail"><rect width="96" height="96" fill="white"/>  <path d="M43 72c11-10-10-13-8-23 1-6 7-8 15-8 7 0 11-4 11-9 0-5-4-9-11-9" fill="none" stroke="black" stroke-width="7" stroke-linecap="round"/>
+  <path d="m51 55 11 9" fill="none" stroke="black" stroke-width="6" stroke-linecap="round"/>
+</mask>  <path mask="url(#trail)" d="M48 13c-18 0-30 13-30 29 0 17 15 31 26 43a5 5 0 0 0 8 0c11-12 26-26 26-43 0-16-12-29-30-29Z"/>
+<text x="102" y="67" font-size="61" font-weight="800" letter-spacing="-4" font-family="DM Sans, Arial, sans-serif">roamly.</text></svg>

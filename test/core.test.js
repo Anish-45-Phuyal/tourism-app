@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { after, test } from 'node:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { rank, openNow, areas } from '../discovery.js';
+import { newTotpSecret, passwordHash, totp, verifyPassword, verifyTotp } from '../auth.js';
+
+const directory = mkdtempSync(join(tmpdir(),'roamly-test-'));
+process.env.ROAMLY_DB = join(directory,'test.sqlite');
+process.env.ROAMLY_SANDBOX = '1';
+const { db, get, run, all } = await import('../db.js');
+const { availableSlots,createPayment,receiveSandboxWebhook,simulate } = await import('../payments.js');
+await import('../scripts/seed.js');
+after(() => {
+  db.close();
+  rmSync(directory,{recursive:true,force:true});
+});
+function fail(status,message) {
+  throw Object.assign(new Error(message),{status});
+}
+
+test('three local cafés stay inside the requested radius and show a fourth only after expansion', () => {
+  const places = all("SELECT *,seed_rating rating,seed_count review_count,0 recent FROM places WHERE state='published'");
+  const options = { ...areas[0], radius:5, category:'cafe',query:'',open:false,priorCount:20 };
+  assert.equal(rank(places,options).top.length,3);
+  assert.equal(rank(places,{...options,radius:20}).top.length,4);
+});
+test('organic ranking accounts for sample size and excludes sponsorship', () => {
+  const place = { ...areas[0], opens:'',closes:'',category:'cafe',name:'Coffee',description:'',city:'Kathmandu',address:'Thamel',recent:0 };
+  const options = { ...areas[0],radius:5,category:'cafe',query:'',open:false,priorCount:20 };
+  const result = rank([
+    {...place,id:1,rating:5,review_count:1},
+    {...place,id:2,rating:4.8,review_count:150},
+    {...place,id:3,rating:5,review_count:300,sponsored:1}
+  ],options);
+  assert.deepEqual(result.top.map(item => item.id),[2,1]);
+  assert.deepEqual(result.sponsored.map(item => item.id),[3]);
+});
+test('Nepal opening hours handle midnight and unavailable hours', () => {
+  const midnight = new Date('2026-12-08T18:15:00Z');
+  assert.equal(openNow({opens:'18:00',closes:'01:00'},midnight),true);
+  assert.equal(openNow({opens:'09:00',closes:'18:00'},midnight),false);
+  assert.equal(openNow({opens:'',closes:''},midnight),null);
+});
+test('password hashes preserve spaces and the admin TOTP rejects an incorrect code', () => {
+  const password = ' a strong password ';
+  const hash = passwordHash(password);
+  assert.equal(verifyPassword(password,hash),true);
+  assert.equal(verifyPassword(password.trim(),hash),false);
+  const secret = newTotpSecret();
+  assert.match(secret,/^[A-Z2-7]{32}$/);
+  assert.equal(verifyTotp(secret,totp(secret)),true);
+  assert.equal(verifyTotp(secret,'abcdef'),false);
+});
+test('sandbox capacity is atomic and a signed outcome is applied once', () => {
+  const first = run("INSERT INTO users (email,name,password) VALUES ('one@example.test','One','unused')").lastInsertRowid;
+  const second = run("INSERT INTO users (email,name,password) VALUES ('two@example.test','Two','unused')").lastInsertRowid;
+  const slot = get('SELECT * FROM slots ORDER BY id LIMIT 1');
+  run('UPDATE slots SET capacity=1 WHERE id=?',slot.id);
+  const reservation = createPayment({userId:first,slotId:slot.id},fail);
+  assert.deepEqual({...createPayment({userId:first,slotId:slot.id},fail)},reservation);
+  assert.throws(() => createPayment({userId:second,slotId:slot.id},fail),{status:409});
+  const payment = get('SELECT * FROM payments WHERE id=?',reservation.id);
+  assert.deepEqual(simulate(payment,'succeeded',fail),{state:'succeeded'});
+  assert.deepEqual(simulate(payment,'failed',fail),{state:'succeeded'});
+  assert.equal(get('SELECT state FROM bookings WHERE id=?',payment.booking_id).state,'confirmed');
+  assert.equal(get('SELECT count(*) count FROM payment_events WHERE payment_id=?',payment.id).count,1);
+  assert.equal(availableSlots(slot.place_id).find(item => item.id === slot.id).remaining,0);
+});
+test('expired holds release capacity and cannot be confirmed', () => {
+  const users = all('SELECT id FROM users ORDER BY id');
+  const slot = get('SELECT * FROM slots ORDER BY id LIMIT 1 OFFSET 1');
+  run('UPDATE slots SET capacity=1 WHERE id=?',slot.id);
+  const first = createPayment({userId:users[0].id,slotId:slot.id},fail);
+  const payment = get('SELECT * FROM payments WHERE id=?',first.id);
+  run('UPDATE bookings SET expires=0 WHERE id=?',payment.booking_id);
+  assert.equal(availableSlots(slot.place_id).find(item => item.id === slot.id).remaining,1);
+  assert.deepEqual(simulate(payment,'succeeded',fail),{state:'expired'});
+  const replacement = createPayment({userId:users[1].id,slotId:slot.id},fail);
+  const next = get('SELECT * FROM payments WHERE id=?',replacement.id);
+  assert.deepEqual(simulate(next,'canceled',fail),{state:'canceled'});
+  assert.equal(availableSlots(slot.place_id).find(item => item.id === slot.id).remaining,1);
+});
+test('sandbox webhook rejects invalid signatures and tolerates verified retries', () => {
+  const slot = get('SELECT id FROM slots ORDER BY id LIMIT 1 OFFSET 2');
+  const user = get('SELECT id FROM users ORDER BY id LIMIT 1');
+  const reference = get('SELECT reference FROM payments WHERE id=?',createPayment({userId:user.id,slotId:slot.id},fail).id).reference;
+  const key = 'unit-test-only-signing-key-32-characters';
+  process.env.ROAMLY_SANDBOX_KEY = key;
+  try {
+    assert.throws(() => receiveSandboxWebhook(reference,'succeeded','incorrect',fail),{status:403});
+    const signature = createHmac('sha256',key).update(reference + ':failed').digest('hex');
+    assert.deepEqual(receiveSandboxWebhook(reference,'failed',signature,fail),{state:'failed'});
+    assert.deepEqual(receiveSandboxWebhook(reference,'failed',signature,fail),{state:'failed'});
+  } finally {
+    delete process.env.ROAMLY_SANDBOX_KEY;
+  }
+});

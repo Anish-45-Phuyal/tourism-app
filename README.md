@@ -1,29 +1,99 @@
-# Tourism App
+# Roamly
 
-A Nepal travel guide with searchable destination cards and a trip list saved
-in the current browser. It uses plain HTML, CSS, and JavaScript.
+Roamly is a Nepal-first local discovery app with a mobile traveler experience,
+a business workspace, and a private Command Center. The frontend uses native
+HTML, CSS, and JavaScript. Node.js serves the app and API, and SQLite stores the
+data. There are no npm dependencies.
 
-## Run locally
+## Run on Windows
 
-From this checkout, run `python3 -m http.server 3000` and open
-`http://localhost:3000/`.
+1. Install [Node.js 24 LTS](https://nodejs.org/) and [Git](https://git-scm.com/).
+2. Open PowerShell and run:
 
-## Make it your own
-
-Edit the `destinations` list in `guide.js` to add places and activities. Edit
-`index.html` for the page structure and styles.
-
-## Publish with GitHub Pages
-
-1. Create an empty GitHub repository named `tourism-app` under your account.
-2. From this checkout, connect and push your branch. Replace `YOUR-USERNAME`
-   with your GitHub username.
-
-   ```sh
-   git remote add origin https://github.com/YOUR-USERNAME/tourism-app.git
-   git push -u origin main
+   ```powershell
+   git clone https://github.com/Anish-45-Phuyal/tourism-app.git
+   cd tourism-app
+   Copy-Item .env.example .env
+   npm.cmd run seed
+   npm.cmd run admin
+   npm.cmd start
    ```
 
-3. On GitHub, open **Settings → Pages**. Choose **Deploy from a branch**, select
-   **main** and **/ (root)**, then save. GitHub displays the site URL when the
-   deployment completes.
+3. During admin setup, enter your email and a password of at least 12
+   characters. Add the displayed key to an authenticator app as a time-based
+   account, and store it securely. The terminal command provisions a single
+   Super Admin. Public registration creates traveler accounts only.
+4. Open http://127.0.0.1:3000 in your browser. Sign in through **Profile**.
+   Expand **Super Admin verification** to enter the current code, then open
+   **Command Center**.
+
+On macOS/Linux, use `cp .env.example .env` and replace `npm.cmd` with `npm`.
+The seed command is optional and safe to repeat. The database lives at
+`data/roamly.sqlite` by default. Each startup applies pending SQL migrations
+from `migrations/` before accessing data. Back up the database before replacing
+it or running upgrades. Photos are entered as links. Demo photography is
+illustrative and the demo cards and ratings are labeled.
+
+## Try the main journeys
+
+- **Traveler:** Open Explore, choose Cafés, then open a result. The Kathmandu
+  demo area starts with three cafés within 5 km. Expansion is explicit.
+  Change the area from the top bar if device location is unavailable.
+- **Owner:** Register a traveler account, open Profile, and apply for business
+  access. In a separate browser profile, sign in as the Super Admin, open
+  Command Center, and approve the application. The owner can then open the
+  Business Dashboard, set a pin, save a draft, and submit it. Approve the
+  listing in Command Center and look it up from Explore.
+- **Reviews:** From a traveler account, post a rating and review on an approved
+  listing. The listing owner can reply or flag abuse from the dashboard.
+  In Command Center, open the report, inspect its evidence, and record a
+  decision. Upholding a review report removes its rating from discovery.
+- **Reservations:** Open Old Kathmandu Heritage Walk with the sandbox enabled.
+  Book an available time, then choose an outcome in the checkout. A successful
+  payment appears in **Profile → Bookings** and **Command Center → Transactions**.
+
+## Test sandbox payments
+
+Set `ROAMLY_SANDBOX=1` in `.env`, restart the server, and leave the sandbox
+checkbox enabled in Command Center. Use the booking walkthrough above, or
+choose a subscription or promotion payment in the Business Dashboard. The
+local provider simulates success, failure, cancellation, expiry, and audited
+refunds. Refunds require the Super Admin's current authenticator code. Sandbox
+payments never move money or activate live subscriptions.
+
+The server signs demo events, transitions a payment once, and holds each
+reservation in an atomic SQLite transaction. A second customer cannot buy
+an occupied slot. Pending holds expire after ten minutes.
+
+In **Command Center → Settings**, you can adjust sandbox prices, booking
+commission, and a booking coupon. These values are recorded with each
+transaction. For external sandbox webhook testing, set `ROAMLY_SANDBOX_KEY` to
+a private value of at least 32 characters. Send a JSON object containing
+`reference` and `outcome` to `POST /api/payments/webhooks/local-sandbox`
+with `X-Roamly-Signature` set to the hexadecimal HMAC-SHA256 of
+`reference:outcome`. The built-in checkout works without a webhook key.
+
+## Development and deployment
+
+```sh
+npm test
+```
+
+The project requires a Node host with a persistent SQLite volume. For public
+deployment, use an HTTPS reverse proxy, configure `ROAMLY_ORIGIN` and
+`ROAMLY_SECURE_COOKIES=1`, keep sandbox mode off, and exclude the demo database.
+HTTPS is also needed for device geolocation and browser installation away from
+localhost. OpenStreetMap supplies online map tiles. Pins and the external
+directions link remain usable when tiles are unavailable.
+
+Live provider checkout is intentionally disabled. A Nepal launch needs current
+merchant terms and sandbox credentials from a provider such as eSewa or Khalti,
+plus confirmation of NPR settlement, refunds, merchant onboarding, and any
+marketplace payout terms. Configure no live credentials until an authorized
+provider integration and webhook verification have been implemented and tested.
+The sandbox implementation requires no external account.
+
+The editable logo and three concepts are in `public/brand/`, alongside
+monochrome assets and 192 px and 512 px app icons. A small silhouette, consistent
+pin shape, and open trail make the selected concept recognizable at favicon size.
+DM Sans is distributed under the included SIL Open Font License.

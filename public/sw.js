@@ -1,0 +1,14 @@
+const version = 'roamly-shell-v1';
+const shell = ['/', '/styles.css', '/app.js', '/dashboard.js', '/brand/icon.svg', '/app.webmanifest'];
+self.addEventListener('install', event => event.waitUntil(caches.open(version).then(cache => cache.addAll(shell))));
+self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys =>
+  Promise.all(keys.filter(key => key.startsWith('roamly-shell-') && key !== version).map(key => caches.delete(key)))
+)));
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  event.respondWith(fetch(request).catch(() => caches.match(request).then(response =>
+    response || (request.mode === 'navigate' ? caches.match('/') : Response.error())
+  )));
+});
