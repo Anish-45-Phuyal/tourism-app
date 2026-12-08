@@ -26,12 +26,25 @@ const destinations = [
 ];
 
 const search = document.querySelector("#search");
+const savedOnly = document.querySelector("#saved-only");
 const results = document.querySelector("#destinations");
 const count = document.querySelector("#result-count");
+const storageKey = "explore-nepal-saved-destinations";
+const saved = loadSavedDestinations();
+
+function loadSavedDestinations() {
+  try {
+    const names = JSON.parse(localStorage.getItem(storageKey));
+    return new Set(Array.isArray(names) ? names : []);
+  } catch {
+    return new Set();
+  }
+}
 
 function renderDestinations() {
   const query = search.value.trim().toLowerCase();
   const matches = destinations.filter(destination =>
+    (!savedOnly.checked || saved.has(destination.name)) &&
     Object.values(destination).some(value => value.toLowerCase().includes(query))
   );
 
@@ -41,18 +54,40 @@ function renderDestinations() {
     const title = document.createElement("h2");
     const tags = document.createElement("small");
     const summary = document.createElement("p");
+    const save = document.createElement("button");
     location.textContent = region;
     title.textContent = name;
     tags.textContent = activities;
     summary.textContent = description;
-    card.append(location, title, tags, summary);
+    save.type = "button";
+    save.textContent = "Save to trip";
+    save.setAttribute("aria-label", `Save ${name} to trip`);
+    save.setAttribute("aria-pressed", String(saved.has(name)));
+    save.addEventListener("click", () => {
+      if (saved.has(name)) saved.delete(name);
+      else saved.add(name);
+
+      try {
+        localStorage.setItem(storageKey, JSON.stringify([...saved]));
+      } catch {
+        // The trip list still works for the current page when storage is unavailable.
+      }
+      if (savedOnly.checked) {
+        renderDestinations();
+        (results.querySelector("button") || savedOnly).focus();
+      } else {
+        save.setAttribute("aria-pressed", String(saved.has(name)));
+      }
+    });
+    card.append(location, title, tags, summary, save);
     return card;
   }));
 
   count.textContent = matches.length === 0
-    ? "No destinations match your search."
+    ? (savedOnly.checked && !query ? "No saved destinations yet." : "No destinations match your search.")
     : `${matches.length} destination${matches.length === 1 ? "" : "s"}`;
 }
 
 search.addEventListener("input", renderDestinations);
+savedOnly.addEventListener("change", renderDestinations);
 renderDestinations();
