@@ -22,9 +22,11 @@ export function transaction(action) {
   }
 }
 for (const name of readdirSync(new URL('./migrations/', import.meta.url)).sort()) {
+  const file = new URL('./migrations/' + name, import.meta.url);
+  const migrate = name.endsWith('.js') ? (await import(file)).migrate : () => db.exec(readFileSync(file, 'utf8'));
   transaction(() => {
     if (get('SELECT name FROM migrations WHERE name=?', name)) return;
-    db.exec(readFileSync(new URL('./migrations/' + name, import.meta.url), 'utf8'));
+    migrate({ db, run });
     run('INSERT INTO migrations VALUES (?)', name);
   });
 }

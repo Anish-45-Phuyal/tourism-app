@@ -98,3 +98,18 @@ test('sandbox webhook rejects invalid signatures and tolerates verified retries'
     delete process.env.ROAMLY_SANDBOX_KEY;
   }
 });
+
+test('national catalog covers all districts and seven provinces without fabricated ratings', async () => {
+  const { districtAreas, provinces, nepalPicks } = await import('../nepal.js');
+  const districts = new Set(districtAreas.map(area => area.district));
+  assert.equal(districts.size,77);
+  const picks = all("SELECT * FROM places WHERE editorial_rank>0 AND state='published'");
+  assert.equal(picks.length,nepalPicks.length);
+  assert.deepEqual([...new Set(picks.map(place => place.province))].sort(),[...provinces].sort());
+  assert.ok(picks.every(place => !place.seed_count && !place.seed_rating && !place.opens && !place.closes && !place.bookable));
+  const pokhara = get("SELECT lat,lon FROM places WHERE name='Phewa Lake, Lakeside waterfront'");
+  const nearby = rank(picks.map(place => ({ ...place,rating:0,review_count:0,recent:0 })),
+    { ...pokhara,radius:5,category:'',query:'',open:false,priorCount:20 });
+  assert.equal(nearby.top.length,5);
+  assert.ok([...nearby.top,...nearby.rest].every(place => place.province === 'Gandaki' && place.km <= 5));
+});

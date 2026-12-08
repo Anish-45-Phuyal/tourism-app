@@ -4,10 +4,12 @@ import { extname, resolve, sep } from 'node:path';
 import { get, run, all, setting, transaction } from './db.js';
 import { digest, randomToken, passwordHash, verifyPassword, verifyTotp, validPassword } from './auth.js';
 import { categories, areas, distance, rank, openNow } from './discovery.js';
+import { provinces } from './nepal.js';
 import { availableSlots, createPayment, receiveSandboxWebhook, sandboxEnabled, simulate } from './payments.js';
 
 const activeCategories = () => JSON.parse(setting('categories') || 'null') || categories;
-const activeAreas = () => JSON.parse(setting('areas') || 'null') || areas;
+const activeAreas = () => [...new Map([...areas,...(JSON.parse(setting('areas') || '[]') || [])]
+  .map(area => [area.label.toLowerCase(),area])).values()];
 const sixHours = 6 * 60 * 60 * 1000;
 const routes = [];
 const route = (method, pattern, action) => routes.push({ method, pattern: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[0-9]+)') + '$'), action });
@@ -150,7 +152,7 @@ function throttle(ctx, key, max, seconds) {
 }
 
 route('GET','/api/session', ({user}) => ({
-  user: publicUser(user) || null, sandbox: sandboxEnabled(), categories:activeCategories(), areas:activeAreas(),
+  user: publicUser(user) || null, sandbox: sandboxEnabled(), categories:activeCategories(), areas:activeAreas(), provinces,
   help:setting('help'), onboarding:setting('onboarding'),
   featured:{ name:setting('featuredName'),category:setting('featuredCategory') },
   radius: Number(setting('radius')), announcement: setting('announcement'),
@@ -193,6 +195,16 @@ route('GET','/api/discover', ctx => {
   run("INSERT INTO activity (kind,city,query,results) VALUES ('search',?,?,?)", str(ctx.url.searchParams.get('area'), 80),
     options.query || options.category, response.top.length + response.rest.length);
   return response;
+});
+route('GET','/api/nepal', ctx => {
+  const province = str(ctx.url.searchParams.get('province'),40);
+  const category = str(ctx.url.searchParams.get('category'),40);
+  const query = str(ctx.url.searchParams.get('q'),120).toLowerCase();
+  const picks = all(statsSql + ` WHERE p.state='published' AND p.editorial_rank>0 AND p.sponsored=0
+    AND (?='' OR p.province=?) AND (?='' OR p.category=?) ORDER BY p.editorial_rank,p.name`,
+  province,province,category,category);
+  return picks.filter(place => [place.name,place.city,place.province,place.description]
+    .some(value => value.toLowerCase().includes(query)));
 });
 route('GET','/api/places/:id', ctx => {
   const alias = get('SELECT destination FROM listing_aliases WHERE source=?',ctx.ids.id);
@@ -277,6 +289,7 @@ route('POST','/api/application', ctx => {
 route('POST','/api/places/:id/claim', ctx => {
   const user = signed(ctx);
   const place = published(ctx.ids.id);
+  if (place.editorial_rank) fail(409,'This is a public destination guide entry.');
   if (place.business_id) fail(409, 'This listing already has a verified business.');
   if (['visit','nature'].includes(place.category)) fail(400, 'Public attractions use the suggestion workflow.');
   const businessId = integer(ctx.body.business, 1, Number.MAX_SAFE_INTEGER);
@@ -459,7 +472,7 @@ route('GET','/api/admin', ctx => {
     coverage: showAll ? all(`SELECT city,query,count(*) searches,sum(results=0) zero_results FROM activity
       WHERE kind='search' AND (?='' OR city=?) AND created>=? GROUP BY city,query ORDER BY zero_results DESC,searches DESC LIMIT 100`, city,city,since) : [],
     settings: showAll ? { ...Object.fromEntries(all('SELECT * FROM settings').map(item => [item.key,item.value])),
-      categories:JSON.stringify(activeCategories()),areas:JSON.stringify(activeAreas()) } : {},
+      categories:JSON.stringify(activeCategories()),areas:setting('areas') || '[]' } : {},
     metrics: showAll ? {
       users: get("SELECT count(*) c FROM users WHERE status='active'").c,
       places: get("SELECT count(*) c FROM places WHERE state='published' AND (?='' OR city=?) AND (?='' OR category=?) AND updated>=?",city,city,category,category,since).c,
@@ -650,9 +663,10 @@ route('POST','/api/admin/catalog', ctx => {
   const keys = new Set(nextCategories.map(row => row[0]));
   if (keys.size !== nextCategories.length) fail(400,'Category keys must be unique.');
   if (all('SELECT DISTINCT category FROM places').some(row => !keys.has(row.category))) fail(409,'Keep any category currently in use.');
-  const nextAreas = catalogJson(ctx.body.areas,'areas').map(row => {
+  const nextAreas = (str(ctx.body.areas) === '[]' ? [] : catalogJson(ctx.body.areas,'areas')).map(row => {
     if (!row || !str(row.name,70) || !str(row.label,100)) fail(400,'Every area needs a name and label.');
-    return { name:str(row.name,70),label:str(row.label,100),lat:number(row.lat,-90,90),lon:number(row.lon,-180,180) };
+    return { name:str(row.name,70),label:str(row.label,100),lat:number(row.lat,-90,90),lon:number(row.lon,-180,180),
+      province:str(row.province,40),district:str(row.district,60),aliases:str(row.aliases,100) };
   });
   if (new Set(nextAreas.map(row => row.name.toLowerCase())).size !== nextAreas.length) fail(400,'Area names must be unique.');
   const featuredName = str(ctx.body.featuredName,80);

@@ -66,6 +66,12 @@ main{max-width:1290px;margin:auto;padding:22px clamp(16px,4vw,52px) 108px}
 .card img{height:152px;transition:transform .2s}
 .card:hover img{transform:scale(1.025)}
 .card-image{position:relative;overflow:hidden;background:var(--sage)}
+.destination-art{height:152px;display:grid;place-content:center;justify-items:center;gap:6px;background:linear-gradient(145deg,var(--sage),#f6ead0);color:var(--forest);font-weight:750}
+.destination-art .icon{width:36px;height:36px}
+.destination-art.detail-photo{height:clamp(170px,30vw,300px)}
+.destination-art.detail-photo .icon{width:56px;height:56px}
+.area-results{display:grid;gap:6px;max-height:32vh;overflow:auto;padding:3px}
+.area-results .outline{justify-content:flex-start;text-align:left}
 .badge{display:inline-flex;align-items:center;gap:4px;border-radius:100px;background:var(--sage);color:var(--forest);padding:3px 9px;font-size:.74rem;font-weight:800;white-space:nowrap}
 .card-image .badge{position:absolute;left:10px;top:10px;background:var(--paper)}
 .badge.amber{background:#fbe8ba;color:#674200}

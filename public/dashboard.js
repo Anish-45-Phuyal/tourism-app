@@ -296,7 +296,7 @@ export async function adminPage(current) {
       panel('catalog','Catalog & content','<form class="form" id="catalog-settings"><details><summary>Manage categories and areas</summary><div class="stack">' +
         '<p class="fine">Category rows contain a key, short label, full label, and icon key. Area objects contain a name, label, latitude and longitude.</p>' +
         textarea('Categories (JSON)','categories',JSON.stringify(JSON.parse(data.settings.categories),null,1),true) +
-        textarea('Areas (JSON)','areas',JSON.stringify(JSON.parse(data.settings.areas),null,1),true) + '</div></details>' +
+        textarea('Additional areas (JSON)','areas',JSON.stringify(JSON.parse(data.settings.areas),null,1),true) + '</div></details>' +
         input('Featured collection title','featuredName','text',data.settings.featuredName) +
         select('Featured collection category','featuredCategory',[['','None'],...state.session.categories.map(item => [item[0],item[1]])],data.settings.featuredCategory) +
         textarea('Location onboarding','onboarding',data.settings.onboarding) + textarea('Help content','help',data.settings.help) +
