@@ -1,4 +1,7 @@
 import { districtAreas, visitorAreas } from './nepal.js';
+import { distance } from './public/distance.js';
+
+export { distance };
 
 export const categories = [
   ['visit','Sightseeing','Visit and sightseeing','◎'],
@@ -25,12 +28,6 @@ export const areas = [
   ...districtAreas.filter(area => !valleyAreas.some(valley => valley.name === area.name)),
   ...visitorAreas
 ];
-export function distance(lat, lon, place) {
-  const radians = Math.PI / 180;
-  const a = Math.sin((place.lat - lat) * radians / 2) ** 2 +
-    Math.cos(lat * radians) * Math.cos(place.lat * radians) * Math.sin((place.lon - lon) * radians / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(Math.min(a, 1)));
-}
 export function openNow(place, when = new Date()) {
   if (!place.opens || !place.closes) return null;
   const time = new Intl.DateTimeFormat('en-GB', {

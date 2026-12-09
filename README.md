@@ -63,13 +63,20 @@ illustrative and the demo cards and ratings are labeled.
 - **Nepal map:** Select any of the 77 district boundaries or search the
   directory. Switch to **Places** to show matching pins. Top places are
   grouped by category and follow the province, district and search filters.
-  Every district has a guide marking an approximate town centre. Individual
-  attraction and business coverage varies by category and district.
+  Every district has named places and a separate guide marking an approximate
+  town centre. Categories without mapped venues are shown as empty, not
+  filled with demo records. Mapped entries are not endorsements or confirmed
+  opening hours. See the [catalog source and license](public/data/NEPAL-MAPPED-PLACES.md).
   The map uses a simplified [GeoJSON Nepal dataset](https://github.com/mesaugat/geoJSON-Nepal).
   The [MIT license](public/data/NEPAL-BOUNDARIES-LICENSE.txt) is included.
+- **Distance and directions:** Select **Use my location** on the Nepal map
+  or a place detail page to see straight-line distance from your GPS fix.
+  Pick a travel mode on the detail page and open **Directions** for the route,
+  route distance and travel time in Google Maps where available. If location
+  is unavailable, directions still open with the destination prefilled.
 
-- **Traveler:** Open Explore, choose Cafés, then open a result. The Kathmandu
-  demo area starts with three cafés within 5 km. Expansion is explicit.
+- **Traveler:** Open Explore, choose Cafés, then open a result. The results
+  follow the selected area's radius. Expansion is explicit.
   Change the area from the top bar if device location is unavailable.
 - **Owner:** Register a traveler account, open Profile, and apply for business
   access. In a separate browser profile, sign in as the Super Admin, open

@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rank, openNow, areas } from '../discovery.js';
+import { directionsUrl, distance } from '../public/distance.js';
 import { newTotpSecret, passwordHash, totp, verifyPassword, verifyTotp } from '../auth.js';
 
 const directory = mkdtempSync(join(tmpdir(),'roamly-test-'));
@@ -21,8 +22,8 @@ function fail(status,message) {
   throw Object.assign(new Error(message),{status});
 }
 
-test('three local cafés stay inside the requested radius and show a fourth only after expansion', () => {
-  const places = all("SELECT *,seed_rating rating,seed_count review_count,0 recent FROM places WHERE state='published'");
+test('three demo cafés stay inside the requested radius and show a fourth only after expansion', () => {
+  const places = all("SELECT *,seed_rating rating,seed_count review_count,0 recent FROM places WHERE state='published' AND demo=1");
   const options = { ...areas[0], radius:5, category:'cafe',query:'',open:false,priorCount:20 };
   assert.equal(rank(places,options).top.length,3);
   assert.equal(rank(places,{...options,radius:20}).top.length,4);
@@ -127,9 +128,26 @@ test('every district is present on the map and has its own discoverable guide', 
   for (const area of nepalDistricts) {
     const list = nationwidePlaces(places,{district:area.district,province:area.province});
     assert.ok(list.some(place => place.district_guide));
+    assert.ok(list.some(place => place.osm_source && !place.demo));
     assert.ok(list.every(place => place.district === area.district));
   }
   const cafes = nationwidePlaces(places,{province:'Gandaki',district:'Kaski',category:'cafe'});
-  assert.equal(cafes.length,2);
-  assert.ok(cafes.every(place => !place.demo && place.city === 'Pokhara'));
+  assert.ok(cafes.some(place => place.osm_source));
+  assert.ok(cafes.every(place => !place.demo && place.district === 'Kaski' && place.category === 'cafe'));
+  const mapped = national.filter(place => place.osm_source);
+  assert.ok(mapped.length > 2000);
+  assert.equal(new Set(mapped.map(place => place.category)).size,10);
+  assert.ok(mapped.every(place => !place.review_count && districtAt(place.lat,place.lon)?.district === place.district));
+});
+
+test('GPS distance stays separate from the requested route', () => {
+  const from = { lat:27.712,lon:85.316 };
+  const to = { lat:28.209,lon:83.959 };
+  assert.equal(distance(from.lat,from.lon,from),0);
+  assert.ok(Math.abs(distance(from.lat,from.lon,to)-144) < 2);
+  const route = new URL(directionsUrl(to,from,'walking'));
+  assert.equal(route.searchParams.get('origin'),'27.712,85.316');
+  assert.equal(route.searchParams.get('destination'),'28.209,83.959');
+  assert.equal(route.searchParams.get('travelmode'),'walking');
+  assert.equal(new URL(directionsUrl(to)).searchParams.has('origin'),false);
 });

@@ -1,5 +1,5 @@
-const version = 'roamly-shell-v4';
-const shell = ['/', '/styles.css', '/app.js', '/dashboard.js', '/nepal-atlas.js', '/data/nepal-districts.json', '/brand/icon.svg', '/app.webmanifest', '/images/trail.webp'];
+const version = 'roamly-shell-v5';
+const shell = ['/', '/styles.css', '/app.js', '/dashboard.js', '/distance.js', '/nepal-atlas.js', '/data/nepal-districts.json', '/brand/icon.svg', '/app.webmanifest', '/images/trail.webp'];
 self.addEventListener('install', event => event.waitUntil(caches.open(version).then(cache => cache.addAll(shell))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys =>
   Promise.all(keys.filter(key => key.startsWith('roamly-shell-') && key !== version).map(key => caches.delete(key)))

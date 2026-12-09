@@ -1,5 +1,6 @@
 import { districtGeometry, drawNepalAtlas } from './nepal-atlas.js';
 import { businessPage, adminPage } from './dashboard.js';
+import { directionsUrl, distance } from './distance.js';
 
 export const main = document.querySelector('#main');
 const modal = document.querySelector('#modal');
@@ -9,10 +10,11 @@ document.querySelector('.skip').onclick = event => {
   event.preventDefault();
   main.focus();
 };
-export const state = { session: null, area: null, radius: 5, category: '', query: '', open: false };
+export const state = { session: null, area: null, position: null, radius: 5, category: '', query: '', open: false };
 let currentRender = 0;
 let toastTimer;
 let locPending = false;
+let routeMode = '';
 
 const icons = {
   explore:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
@@ -172,11 +174,11 @@ function tripPage() {
 function activateArea(area) {
   state.area = area;
   state.radius = state.session.radius;
-  setLocal('area',area);
+  if (area.name !== 'Current location') setLocal('area',area);
   closeDialog();
   void render();
 }
-function locate(quiet = false) {
+function locate(quiet = false, changeArea = true) {
   if (locPending) return;
   if (!navigator.geolocation) {
     if (!quiet) toast('Location is unavailable. Choose an area or drop a pin.');
@@ -185,7 +187,13 @@ function locate(quiet = false) {
   locPending = true;
   navigator.geolocation.getCurrentPosition(position => {
     locPending = false;
-    activateArea({ name:'Current location',label:'Current location',lat:position.coords.latitude,lon:position.coords.longitude });
+    const { latitude:lat,longitude:lon } = position.coords;
+    state.position = { lat,lon };
+    if (changeArea || state.area.name === 'Current location') {
+      activateArea({ name:'Current location',label:'Current location',lat,lon });
+    } else {
+      void render();
+    }
   }, () => {
     locPending = false;
     if (!quiet) {
@@ -194,6 +202,11 @@ function locate(quiet = false) {
       else toast('Location is unavailable. You can choose an area manually.');
     }
   }, { timeout:8000,maximumAge:0,enableHighAccuracy:false });
+}
+function distanceFromHere(place) {
+  if (!state.position) return '';
+  const km = distance(state.position.lat,state.position.lon,place);
+  return (km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km') + ' from you';
 }
 function locationDialog() {
   const node = dialog('Choose an area','<div class="stack"><p id="geo-note">Use your location to find worthwhile places close by.</p>' +
@@ -349,22 +362,24 @@ function welcomePage(register = false) {
   });
 }
 function placeArtwork(place, className = '') {
-  return place.editorial_rank && !place.photo ? '<div class="destination-art ' + className + '">' + icon(place.category) +
+  return (place.editorial_rank || place.osm_source) && !place.photo ? '<div class="destination-art ' + className + '">' + icon(place.category) +
     '<span>' + esc(place.province) + '</span></div>' : '<img class="' + className + '" loading="lazy" alt="" src="' + photo(place.photo) + '">';
 }
 function card(place) {
   const open = place.open === null || place.open === undefined ? '' : '<span class="' + (place.open ? 'open' : '') + '">' + (place.open ? 'Open now' : 'Closed now') + '</span>';
   return '<article class="card"><a href="#place/' + place.id + '"><div class="card-image">' + placeArtwork(place) +
     (place.sponsored ? '<span class="badge amber">Sponsored</span>' : place.demo ? '<span class="badge">Demo</span>' :
-      place.district_guide ? '<span class="badge">District guide</span>' : place.editorial_rank ? '<span class="badge">Curated</span>' : '') +
+      place.district_guide ? '<span class="badge">District guide</span>' : place.editorial_rank ? '<span class="badge">Curated</span>' :
+        place.osm_source ? '<span class="badge">Mapped place</span>' : '') +
     '</div><div class="card-content"><p class="fine">' + esc(category(place.category)) + (place.verified_at ? ' &middot; Verified place' : '') +
     '</p><h3>' + esc(place.name) + '</h3><div class="card-meta">' +
     (place.review_count ? '<span><span class="star">★</span> ' + place.rating.toFixed(1) + ' (' + place.review_count + ')</span>' :
-      '<span>' + (place.editorial_rank ? 'No reviews yet' : 'New') + '</span>') +
-    (Number.isFinite(place.km) ? '<span>· ' + place.km.toFixed(1) + ' km</span>' : '') +
+      '<span>' + (place.editorial_rank || place.osm_source ? 'No reviews yet' : 'New') + '</span>') +
+    (state.position ? '<span>&middot; ' + distanceFromHere(place) + '</span>' :
+      Number.isFinite(place.km) ? '<span>&middot; ' + place.km.toFixed(1) + ' km</span>' : '') +
     (open ? '<span>·</span>' + open : '') + '</div><p class="fine">' +
     (place.price ? money(place.price) : place.district_guide ? 'Approximate town centre' :
-      place.editorial_rank ? 'Check local fees before visiting' : 'Free / price varies') + '</p></div></a></article>';
+      place.editorial_rank || place.osm_source ? 'Check prices locally' : 'Free / price varies') + '</p></div></a></article>';
 }
 function cards(places) {
   return '<div class="cards">' + places.map(card).join('') + '</div>';
@@ -382,16 +397,17 @@ async function nepalPage(generation) {
   const target = districts.find(area => area.district === district);
   const visibleDistricts = districts.filter(area => !province || area.province === province)
     .sort((a,b) => a.district.localeCompare(b.district));
-  const [picks,geometry] = await Promise.all([
+  const [entries,geometry] = await Promise.all([
     api('/nepal?' + new URLSearchParams(nepalFilters)),
     districtGeometry().catch(() => null)
   ]);
   if (generation !== currentRender) return;
+  const picks = entries.filter(place => !place.district_guide && !place.demo);
+  const guide = target && entries.find(place => place.district_guide);
   const topSections = state.session.categories.filter(([key]) => !chosenCategory || key === chosenCategory).map(([key,label]) => {
     const matching = picks.filter(place => place.category === key);
     return '<section class="stack atlas-category"><h2>Top ' + esc(label) + '</h2>' +
-      (matching.length ? cards(matching.slice(0,5)) : '<p class="muted">No listed places in this category for the current filters.</p>') +
-      (chosenCategory && matching.length > 5 ? '<div class="stack"><h3>More ' + esc(label) + '</h3>' + cards(matching.slice(5)) + '</div>' : '') +
+      (matching.length ? cards(matching.slice(0,5)) : '<p class="muted">No named places are listed in this category for the selected filters.</p>') +
       '</section>';
   }).join('');
   main.innerHTML = '<div class="section-head"><div><h1>Explore Nepal</h1><p>77 districts across seven provinces.</p></div><a class="outline" href="#explore">Back to nearby</a></div>' +
@@ -400,6 +416,7 @@ async function nepalPage(generation) {
     select('District','district',[['','All districts'],...visibleDistricts.map(area => [area.district,area.district])],district) +
     select('Category','category',[['','All categories'],...state.session.categories.map(([key,label]) => [key,label])],chosenCategory) +
     '</div><div class="actions"><button class="primary">Show destinations</button>' +
+    button(state.position ? 'Refresh my location' : 'Use my location for distances','atlas-location') +
     ((province || district || chosenCategory || q) ? button('Reset filters','reset-nepal','ghost') : '') + '</div></form>' +
     '<section class="panel stack spacer" aria-labelledby="atlas-title"><div class="section-head"><div><h2 id="atlas-title">Nepal district map</h2><p>' +
     (target ? esc(target.district + ' · ' + target.province) : visibleDistricts.length + ' districts · Select a district to explore') +
@@ -411,18 +428,27 @@ async function nepalPage(generation) {
     '</div><div class="atlas-directory"><label for="district-lookup">Find a district</label><input class="standalone-input" id="district-lookup" type="search" placeholder="Search districts or towns">' +
     '<p class="fine" id="district-count" role="status"></p><div id="atlas-list" class="atlas-list"></div></div></div>' +
     '<p class="fine">District colours indicate provinces. Place pins follow the selected filters. Boundaries are simplified for orientation. ' +
-    '<a class="text-link" href="https://github.com/mesaugat/geoJSON-Nepal" target="_blank" rel="noopener">Boundary data</a></p></section>' +
+    '<a class="text-link" href="https://github.com/mesaugat/geoJSON-Nepal" target="_blank" rel="noopener">Boundary data</a> · ' +
+    '<a class="text-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p></section>' +
     '<div class="section-head spacer"><div><h2>Top places by category</h2><p role="status">' +
     picks.length + (picks.length === 1 ? ' listed place' : ' listed places') +
-    ' · Editorial picks, listed venues, and clearly marked demo entries</p></div></div><div class="stack">' + topSections + '</div>' +
-    (!chosenCategory && picks.length ? '<details class="panel spacer"><summary>All ' + picks.length + ' listed places</summary>' + cards(picks) + '</details>' : '');
+    ' · Editorial picks and mapped places' + (state.position ? ' · Distances are straight-line' : '') +
+    '</p></div>' + (guide ? '<a class="outline" href="#place/' + guide.id + '">District guide</a>' : '') +
+    '</div><div class="stack">' + topSections + '</div>' +
+    (picks.length ? '<details class="panel spacer" id="all-nepal-places"><summary>All ' + picks.length + ' listed places</summary><div class="spacer"></div></details>' : '');
+  const allPlaces = main.querySelector('#all-nepal-places');
+  if (allPlaces) allPlaces.ontoggle = () => {
+    const results = allPlaces.querySelector('div');
+    if (allPlaces.open && !results.childElementCount) results.innerHTML = cards(picks);
+  };
   function choose(area) {
     nepalFilters = { ...nepalFilters,province:area.province,district:area.district };
     void render();
   }
   const map = main.querySelector('#nepal-atlas');
   function draw() {
-    if (geometry) drawNepalAtlas(map,geometry,districts,picks,{ district,province,showPlaces:nepalMapPlaces,choose });
+    const mapPicks = district ? picks : state.session.categories.flatMap(([key]) => picks.filter(place => place.category === key).slice(0,10));
+    if (geometry) drawNepalAtlas(map,geometry,districts,mapPicks,{ district,province,showPlaces:nepalMapPlaces,choose });
   }
   draw();
   for (const toggle of main.querySelectorAll('[data-atlas]')) action(toggle,() => {
@@ -454,6 +480,7 @@ async function nepalPage(generation) {
   listDistricts();
   districtInput.oninput = listDistricts;
   const filters = main.querySelector('form');
+  action(findAction(main,'atlas-location'),() => locate(false,false));
   filters.elements.province.onchange = () => {
     const values = Object.fromEntries(new FormData(filters));
     nepalFilters = { ...values,district:'' };
@@ -520,9 +547,6 @@ export function report(kind,target) {
     toast('Report sent for moderation.');
   });
 }
-function directions(place) {
-  return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(place.lat + ',' + place.lon);
-}
 async function placePage(id,generation) {
   const place = await api('/places/' + id);
   if (generation !== currentRender) return;
@@ -542,20 +566,26 @@ async function placePage(id,generation) {
   }).join('');
   const slots = place.slots.filter(slot => slot.remaining > 0);
   const planned = tripStops().some(stop => Number(stop.id) === Number(id));
-  main.innerHTML = '<a class="text-link" href="' + (place.editorial_rank ? '#nepal' : '#explore') + '">← Back to Explore</a><div class="spacer">' + placeArtwork(place,'detail-photo') + '</div>' +
+  main.innerHTML = '<a class="text-link" href="' + (place.editorial_rank || place.osm_source ? '#nepal' : '#explore') + '">← Back to Explore</a><div class="spacer">' + placeArtwork(place,'detail-photo') + '</div>' +
     '<div class="detail-summary"><div class="row"><span class="badge">' + esc(category(place.category)) + '</span>' +
     (place.verified_at ? '<span class="badge">Verified place</span>' : '') +
     (place.demo ? '<span class="badge amber">Demo listing</span>' : '') + (place.sponsored ? '<span class="badge amber">Sponsored</span>' : '') +
     (place.editorial_rank ? '<span class="badge">Curated · ' + esc(place.province) + '</span>' : '') +
+    (place.osm_source ? '<span class="badge">Mapped place</span>' : '') +
     '</div><h1 class="detail-title">' + esc(place.name) + '</h1><p class="muted">' + esc(place.address + ', ' + place.city) + '</p><div class="actions">' +
-    '<a class="primary" data-track="directions" href="' + directions(place) + '" target="_blank" rel="noopener">' + icon('pin') + 'Directions</a>' +
-    (place.editorial_rank ? button('Explore nearby','nearby-from-place') : '') +
+    '<a class="primary" data-track="directions" id="place-directions" href="' + esc(directionsUrl(place,state.position,routeMode)) + '" target="_blank" rel="noopener">' + icon('pin') + 'Directions</a>' +
+    (place.editorial_rank || place.osm_source ? button('Explore nearby','nearby-from-place') : '') +
     (planned ? '<a class="outline" href="#trip">View trip plan</a>' : button('Add to trip','add-trip')) +
     (place.bookable && slots.length && state.session.sandbox ? button('Book','book','primary') : '') +
     (place.phone ? '<a class="outline" data-track="contact" href="tel:' + esc(place.phone) + '">Call ' + esc(place.phone) + '</a>' : '') +
     (place.website ? '<a class="outline" data-track="contact" target="_blank" rel="noopener" href="' + esc(place.website) + '">Website</a>' : '') +
-    button(place.saved ? 'Remove from My Day' : 'Save to My Day','save') + '</div></div>' +
+    button(place.saved ? 'Remove from My Day' : 'Save to My Day','save') + '</div>' +
+    '<div class="actions spacer">' + select('Travel mode','route-mode',[['','Choose in Maps'],['driving','Driving'],['walking','Walking'],['bicycling','Cycling']],routeMode) +
+    button(state.position ? 'Refresh my location' : 'Use my location','place-location') + '</div><p class="fine">' +
+    (state.position ? distanceFromHere(place) + ' in a straight line. ' : '') + 'Google Maps shows route distance and travel time where available.</p></div>' +
     '<div class="detail-layout"><div class="stack"><section class="panel stack"><h2>About this place</h2><p>' + esc(place.description) + '</p>' +
+    (place.osm_source ? '<p class="fine">Source: <a class="text-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">' +
+      '© OpenStreetMap contributors</a>. Confirm opening hours and access before visiting.</p>' : '') +
     (place.amenities ? '<p><strong>Amenities</strong> ' + esc(place.amenities) + '</p>' : '') +
     (place.offer ? '<p class="badge amber">' + esc(place.offer) + '</p>' : '') + '</section><section class="panel stack"><div class="section-head"><div><h2>Reviews</h2><p>' +
     (place.review_count ? place.rating.toFixed(1) + ' ★ · ' + place.review_count + ' ratings' : 'No ratings yet') + '</p></div>' + button(own ? 'Edit review' : 'Write review','review') + '</div>' +
@@ -565,11 +595,16 @@ async function placePage(id,generation) {
     (review.photo ? '<img src="' + photo(review.photo) + '" alt="Review photo">' : '') + (review.reply ? '<p class="reply"><strong>Owner reply</strong><br>' + esc(review.reply) + '</p>' : '') +
     '<div class="actions">' + (review.user_id === user?.id ? button('Delete my review','delete-review') : button('Report review','report-' + review.id,'ghost')) + '</div></article>').join('') +
     '</section></div><aside class="panel stack"><h2>Visit details</h2><p><strong>Price</strong> ' +
-    (place.price ? 'From ' + money(place.price) : place.editorial_rank ? 'Confirm local fees and permits' : 'Free / price varies') +
+    (place.price ? 'From ' + money(place.price) : place.editorial_rank || place.osm_source ? 'Confirm local prices and fees' : 'Free / price varies') +
     '</p><p><strong>Hours</strong> ' + (place.opens && place.closes ? (place.opens === place.closes ? 'Open 24 hours' : esc(place.opens + '–' + place.closes)) : 'Hours unavailable') +
     '</p><div id="detail-map"></div>' + button('Report listing','report-listing','ghost') +
     (!place.editorial_rank && !place.business_id && !['visit','nature'].includes(place.category) ? button('Claim this business','claim','ghost') : '') + '</aside></div>';
   mapView(main.querySelector('#detail-map'),place,[],{small:true});
+  action(findAction(main,'place-location'),() => locate(false,false));
+  main.querySelector('[name="route-mode"]').onchange = event => {
+    routeMode = event.target.value;
+    main.querySelector('#place-directions').href = directionsUrl(place,state.position,routeMode);
+  };
   action(findAction(main,'nearby-from-place'),() => {
     state.category = '';
     state.query = '';
@@ -723,13 +758,15 @@ export async function render() {
 async function start() {
   try {
     await refreshSession();
-    state.area = savedLocal('area') || state.session.areas[0];
+    const savedArea = savedLocal('area');
+    if (savedArea?.name === 'Current location') setLocal('area',null);
+    state.area = savedArea?.name !== 'Current location' && savedArea ? savedArea : state.session.areas[0];
     state.radius = state.session.radius;
     window.addEventListener('hashchange', () => { window.scrollTo(0,0); void render(); });
     await render();
     if (navigator.permissions) {
       const permission = await navigator.permissions.query({name:'geolocation'}).catch(() => null);
-      if (permission?.state === 'granted') locate(true);
+      if (permission?.state === 'granted') locate(true,false);
     }
     if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {});
   } catch {

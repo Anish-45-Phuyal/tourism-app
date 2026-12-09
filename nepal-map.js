@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { districtAreas } from './nepal.js';
+import { distance } from './public/distance.js';
 
 const shapes = JSON.parse(readFileSync(new URL('./public/data/nepal-districts.json',import.meta.url),'utf8'));
 const centers = new Map(districtAreas.map(area => [area.district,area]));
@@ -46,8 +47,12 @@ export function nationwidePlaces(places,{ province = '',district = '',category =
     matched.push({ ...place,province:region,district:districtName });
   }
   // Keep actual places ahead of district orientation entries and labeled demo businesses.
-  const tier = place => place.demo ? 3 : place.district_guide ? 2 : place.editorial_rank ? 0 : 1;
+  const tier = place => place.demo ? 4 : place.district_guide ? 3 : place.osm_source ? 2 : place.editorial_rank ? 0 : 1;
   const rating = place => (place.rating * place.review_count + 4.05 * 20) / (place.review_count + 20);
+  const centrality = place => {
+    const area = place.osm_source && centers.get(place.district);
+    return area ? distance(area.lat,area.lon,place) : 0;
+  };
   return matched.sort((a,b) => tier(a)-tier(b) || (a.editorial_rank || 0)-(b.editorial_rank || 0) ||
-    rating(b)-rating(a) || a.name.localeCompare(b.name));
+    rating(b)-rating(a) || centrality(a)-centrality(b) || a.name.localeCompare(b.name));
 }
