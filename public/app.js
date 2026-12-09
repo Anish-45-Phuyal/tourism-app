@@ -33,6 +33,7 @@ const icons = {
   activities:'<path d="m13 2-4 9H3l5 3-2 8 6-6 6 6-2-8 5-3h-6z"/>',
   arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
   list:'<path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1"/>',
+  trip:'<rect x="4" y="7" width="16" height="14" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M9 11v6m6-6v6"/>',
   target:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>'
 };
 export const icon = name => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (icons[name] || icons.pin) + '</svg>';
@@ -112,13 +113,58 @@ export async function refreshSession() {
   state.session = await api('/session');
 }
 function nav(page) {
-  const tabs = [['explore','Explore'],['map','Map'],['saved','Saved'],['profile','Profile']];
+  const tabs = [['explore','Explore'],['map','Map'],['saved','Saved'],['trip','Trip plan'],['profile','Profile']];
   const active = page === 'nepal' ? 'map' : page === 'place' ? 'explore' : page;
   const links = tabs.map(([key,label]) => '<a class="nav-link ' + (key === active ? 'active" aria-current="page' : '') + '" href="#' + key + '">' + icon(key) + esc(label) + '</a>').join('');
   document.querySelector('#desktop-nav').innerHTML = links;
   document.querySelector('#mobile-nav').innerHTML = links;
   areaButton.innerHTML = icon('pin') + '<span>' + esc(state.area.label) + '</span> <span aria-hidden="true">⌄</span>';
   areaButton.setAttribute('aria-label','Change area: ' + state.area.label);
+}
+function tripStops() {
+  const stops = savedLocal('tripStops');
+  return Array.isArray(stops) ? stops : [];
+}
+function saveTrip(stops) {
+  try {
+    localStorage.setItem('roamly:tripStops', JSON.stringify(stops));
+    return true;
+  } catch {
+    toast('This browser could not save your trip plan.');
+    return false;
+  }
+}
+function tripPage() {
+  const stops = tripStops();
+  main.innerHTML = '<section class="page-banner"><h1>Trip plan</h1><p>Build an ordered list of stops. This plan stays in this browser.</p>' +
+    '<a class="outline" href="#nepal">Browse Nepal</a></section><section class="panel stack spacer" aria-label="Planned stops">' +
+    (stops.length ? '<ol class="trip-stops">' + stops.map((stop,index) =>
+      '<li><div class="stack"><h2><a class="text-link" href="#place/' + Number(stop.id) + '">' + esc(stop.name) +
+      '</a></h2><p class="muted">' + esc(stop.city) + '</p></div><div class="actions">' +
+      (index > 0 ? button('Move up','up-' + index) : '') +
+      (index < stops.length - 1 ? button('Move down','down-' + index) : '') +
+      button('Remove','remove-stop-' + index,'ghost') + '</div></li>').join('') + '</ol>' :
+      '<p class="empty">No stops yet. Open a place and choose Add to trip.</p>') + '</section>';
+  stops.forEach((stop,index) => {
+    function move(offset) {
+      const updated = [...stops];
+      updated.splice(index,1);
+      updated.splice(index + offset,0,stop);
+      if (!saveTrip(updated)) return;
+      tripPage();
+      const next = findAction(main,(offset < 0 ? 'up-' : 'down-') + (index + offset));
+      (next || findAction(main,'remove-stop-' + (index + offset)))?.focus();
+      toast('Stop moved.');
+    }
+    action(findAction(main,'up-' + index),() => move(-1));
+    action(findAction(main,'down-' + index),() => move(1));
+    action(findAction(main,'remove-stop-' + index),() => {
+      if (!saveTrip(stops.filter((_,position) => position !== index))) return;
+      tripPage();
+      (findAction(main,'remove-stop-' + Math.min(index,stops.length - 2)) || main.querySelector('.page-banner a'))?.focus();
+      toast('Stop removed.');
+    });
+  });
 }
 function activateArea(area) {
   state.area = area;
@@ -471,6 +517,7 @@ async function placePage(id,generation) {
     return '<label>' + stars + ' <progress value="' + total + '" max="' + Math.max(place.reviews.length,1) + '"></progress><span>' + total + '</span></label>';
   }).join('');
   const slots = place.slots.filter(slot => slot.remaining > 0);
+  const planned = tripStops().some(stop => Number(stop.id) === Number(id));
   main.innerHTML = '<a class="text-link" href="' + (place.editorial_rank ? '#nepal' : '#explore') + '">← Back to Explore</a><div class="spacer">' + placeArtwork(place,'detail-photo') + '</div>' +
     '<div class="detail-summary"><div class="row"><span class="badge">' + esc(category(place.category)) + '</span>' +
     (place.demo ? '<span class="badge amber">Demo listing</span>' : '') + (place.sponsored ? '<span class="badge amber">Sponsored</span>' : '') +
@@ -478,6 +525,7 @@ async function placePage(id,generation) {
     '</div><h1 class="detail-title">' + esc(place.name) + '</h1><p class="muted">' + esc(place.address + ', ' + place.city) + '</p><div class="actions">' +
     '<a class="primary" data-track="directions" href="' + directions(place) + '" target="_blank" rel="noopener">' + icon('pin') + 'Directions</a>' +
     (place.editorial_rank ? button('Explore nearby','nearby-from-place') : '') +
+    (planned ? '<a class="outline" href="#trip">View trip plan</a>' : button('Add to trip','add-trip')) +
     (place.bookable && slots.length && state.session.sandbox ? button('Book','book','primary') : '') +
     (place.phone ? '<a class="outline" data-track="contact" href="tel:' + esc(place.phone) + '">Call ' + esc(place.phone) + '</a>' : '') +
     (place.website ? '<a class="outline" data-track="contact" target="_blank" rel="noopener" href="' + esc(place.website) + '">Website</a>' : '') +
@@ -503,6 +551,14 @@ async function placePage(id,generation) {
     state.open = false;
     activateArea({ name:place.name,label:place.name + ' · ' + place.province,lat:place.lat,lon:place.lon });
     go('explore');
+  });
+  action(findAction(main,'add-trip'),async () => {
+    const stops = tripStops();
+    if (!stops.some(stop => Number(stop.id) === Number(id)) &&
+        !saveTrip([...stops,{id:Number(id),name:place.name,city:place.city}])) return;
+    await render();
+    main.querySelector('a[href="#trip"]')?.focus();
+    toast('Added to your trip plan.');
   });
   for (const item of main.querySelectorAll('[data-track]')) item.onclick = () => { void api('/places/' + id + '/activity',{kind:item.dataset.track}).catch(() => {}); };
   const save = async () => {
@@ -621,6 +677,7 @@ export async function render() {
     else if (page === 'nepal') await nepalPage(generation);
     else if (page === 'place' && /^\d+$/.test(id)) await placePage(id,generation);
     else if (page === 'saved') await savedPage(generation);
+    else if (page === 'trip') tripPage();
     else if (page === 'profile') await profilePage(generation);
     else if (page === 'payment' && /^\d+$/.test(id)) await paymentPage(id,generation);
     else if (page === 'business') await businessPage(() => generation === currentRender);

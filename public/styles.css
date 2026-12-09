@@ -180,3 +180,54 @@ details>summary{cursor:pointer;padding:8px 0;font-weight:750}
 .atlas-list button[aria-pressed=true]{background:var(--sage);border-color:var(--forest)}
 .atlas-category{padding-block:16px;border-top:1px solid var(--line)}
 @media(min-width:850px){.atlas-layout{grid-template-columns:minmax(0,1fr) minmax(208px,250px)}}
+
+/* Shared visual treatment for discovery and the role-based workspaces. */
+:root {
+  --ivory: #f4f7f2;
+  --paper: #ffffff;
+  --surface-shadow: 0 12px 34px #173b2d12;
+}
+.site-header,.mobile-nav {
+  background: #f8faf6f2;
+  backdrop-filter: blur(14px);
+}
+.mobile-nav {grid-template-columns: repeat(5,minmax(0,1fr))}
+.mobile-nav .nav-link {font-size: clamp(.61rem,2.7vw,.75rem);text-align:center}
+.hero,.page-banner,.panel,.card {box-shadow: var(--surface-shadow)}
+.hero:after {
+  background: linear-gradient(90deg,#0d2a24f5 0%,#0d2a24d9 36%,#0d2a2460 100%);
+}
+.page-banner {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: clamp(22px,5vw,48px);
+  border-radius: var(--radius);
+  color: white;
+  background: radial-gradient(ellipse at 100% 0%,#3c735a,transparent 70%),#102f29;
+}
+.page-banner h1 {font-size: clamp(2.15rem,5vw,4rem)}
+.page-banner p {color: #e3f1e8}
+.dash-content {min-width: 0}
+.dash-side {box-shadow: var(--surface-shadow)}
+.dash-card {background: #f7faf7}
+.metric {border-left: 3px solid #599273}
+.trip-stops {display:grid;gap:12px;margin:0;padding-inline-start:1.6rem}
+.trip-stops li {padding:14px;background:#f3f7f3;border:1px solid var(--line);border-radius:12px}
+.trip-stops li::marker {color:var(--forest);font-weight:800}
+.trip-stops li .actions {margin-top:10px}
+.trip-stops h2 {font-size:1.25rem}
+@media (prefers-reduced-motion:no-preference) {
+  .hero-copy,.page-banner {animation: rise-in 360ms ease-out both}
+  dialog[open] {animation: rise-in 180ms ease-out both}
+  .card {transition:transform 180ms ease,box-shadow 180ms ease}
+  .nav-link,.primary,.outline,.chip {transition:background-color 160ms ease,color 160ms ease}
+  .card:focus-within {transform:translateY(-3px)}
+  @media (hover:hover) {
+    .card:hover {transform:translateY(-3px);box-shadow:0 16px 30px #173b2d23}
+  }
+}
+@keyframes rise-in {
+  from {opacity:0;transform:translateY(8px)}
+  to {opacity:1;transform:translateY(0)}
+}

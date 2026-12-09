@@ -4,7 +4,7 @@ import {
 } from './app.js';
 
 const admins = [['attention','Attention'],['listings','Listings'],['people','Users & access'],['transactions','Transactions'],['coverage','Coverage'],['settings','Settings'],['catalog','Catalog & content'],['audit','Audit history']];
-const businessSections = [['portfolio','Listings'],['business-payments','Payments'],['team','Team']];
+const businessSections = [['portfolio','Listings'],['reservations','Reservations'],['business-payments','Payments'],['team','Team']];
 let selectedBusiness;
 let filters = {};
 const panel = (id,title,body) => '<section class="panel stack" id="' + id + '"><h2>' + esc(title) + '</h2>' + body + '</section>';
@@ -15,13 +15,17 @@ const table = (headers,rows) => '<div class="data-table"><table><thead><tr>' + h
 function dashboard(title,sections,body) {
   return '<div class="dashboard"><nav class="dash-side" aria-label="' + esc(title) + ' navigation"><strong>' + esc(title) + '</strong><a href="#explore">← Explore</a>' +
     sections.map(([id,label]) => '<a href="#section-' + id + '" data-section="' + id + '">' + esc(label) + '</a>').join('') +
-    '</nav><div class="stack"><h1>' + esc(title) + '</h1>' + body + '</div></div>';
+    '</nav><div class="stack dash-content"><header class="page-banner"><h1>' + esc(title) + '</h1></header>' + body + '</div></div>';
 }
 function bindSections() {
   for (const link of main.querySelectorAll('[data-section]')) {
     link.onclick = event => {
       event.preventDefault();
-      document.getElementById(link.dataset.section)?.scrollIntoView({block:'start'});
+      const section = document.getElementById(link.dataset.section);
+      if (!section) return;
+      section.tabIndex = -1;
+      section.focus({preventScroll:true});
+      section.scrollIntoView({block:'start'});
     };
   }
 }
@@ -133,21 +137,39 @@ function listingCard(place) {
       '</p>' + (review.reply ? '<p class="reply">' + esc(review.reply) + '</p>' : '') +
       '<div class="actions">' + button(review.reply ? 'Edit reply' : 'Reply publicly','reply-' + review.id) + button('Flag abuse','flag-' + review.id,'ghost') + '</div></div>').join('') :
       empty('There are no posted reviews yet.')) + '</details>' +
-    (place.bookable ? '<details><summary>Availability and reservations</summary>' +
+    (place.bookable ? '<details><summary>Upcoming availability</summary>' +
       (place.slots.length ? table(['Time in Nepal','Capacity','Remaining'],place.slots.map(slot => [esc(date(slot.starts)),slot.capacity,slot.remaining])) : empty('No upcoming slots.')) +
-      (place.bookings.length ? table(['Guest','Time','Status','Actions'],place.bookings.map(booking => [esc(booking.name),esc(date(booking.starts)),status(booking.state),
-        booking.state === 'confirmed' ? button('Complete','complete-' + booking.id) + button('Cancel','cancel-' + booking.id) : ''])) : empty('No reservations.')) + '</details>' : '') +
+      '</details>' : '') +
     '</article>';
+}
+function reservationsSection(places) {
+  const bookings = places.flatMap(place => place.bookings.map(booking => ({...booking,listing:place.name})))
+    .sort((first,second) => first.starts.localeCompare(second.starts));
+  const now = new Date().toISOString();
+  const upcoming = bookings.filter(item => item.state === 'confirmed' && item.starts > now).length;
+  const ready = bookings.filter(item => item.state === 'confirmed' && item.starts <= now).length;
+  return '<div class="metrics">' + [['Upcoming confirmed',upcoming],['Ready to complete',ready]].map(([label,count]) =>
+    '<div class="metric"><span>' + label + '</span><strong>' + count + '</strong></div>').join('') + '</div>' +
+    (bookings.length ? table(['Listing','Guest','Time in Nepal','Status','Actions'],bookings.map(item => [
+      esc(item.listing),esc(item.name),esc(date(item.starts)),status(item.state),
+      item.state === 'confirmed' ? '<div class="actions">' +
+        (item.starts <= now ? button('Complete','complete-' + item.id) : '') + button('Cancel','cancel-' + item.id) + '</div>' : ''
+    ])) : empty('No reservations for the listings you manage.'));
 }
 export async function businessPage(current) {
   const businesses = await api('/business');
   if (!current()) return;
   const business = businesses.find(item => item.id === selectedBusiness) || businesses[0];
+  if (!business) {
+    main.innerHTML = dashboard('Business Dashboard',[],'<section class="panel stack"><p>No business workspace is available for your account.</p><div><a class="outline" href="#profile">Open profile</a></div></section>');
+    return;
+  }
   main.innerHTML = dashboard('Business Dashboard',businessSections,
     '<section class="panel stack"><h2>' + esc(business.name) + '</h2><p class="muted">Manage listings, reservations, reviews, and your business team.</p>' +
     (businesses.length > 1 ? '<form class="form">' + select('Switch business','business',businesses.map(item => [item.id,item.name]),business.id) + '</form>' : '') + '</section>' +
     panel('portfolio','Listings',(business.place_id ? '' : '<div>' + button('Create a draft listing','create-listing','primary') + '</div>') +
       (business.places.length ? business.places.map(listingCard).join('') : empty('Create a draft or claim an eligible listing from Explore.'))) +
+    panel('reservations','Reservations',reservationsSection(business.places)) +
     panel('business-payments','Subscription and promotion',
       (state.session.sandbox && business.role === 'owner' ? '<div class="actions">' + button('Test subscription payment','subscription') +
         button('Test promotion payment','promotion') + '</div><p class="fine">Sandbox payment records only. No live subscription or promotion is activated.</p>' : '') +
@@ -231,7 +253,8 @@ function queueName(kind) {
 function queueSection(items) {
   const pending = items.filter(item => item.state === 'pending');
   const groups = [...new Set(pending.map(item => item.kind))];
-  const rows = items.map(item => '<article class="dash-card"><div class="row"><strong>' + esc(queueName(item.kind)) + ' #' + item.id + '</strong>' +
+  const rows = items.map(item => '<article class="dash-card" data-case-kind="' + esc(item.kind) + '" data-case-state="' + esc(item.state) +
+    '"><div class="row"><strong>' + esc(queueName(item.kind)) + ' #' + item.id + '</strong>' +
     status(item.state) + '</div><p class="fine">' + esc((item.actor || 'Account') + ' · ' + date(item.created)) +
     (item.target ? ' · record ' + item.target : '') + '</p><p>' + esc(item.detail) + '</p>' +
     (item.reason ? '<p class="muted">' + esc(item.reason) + '</p>' : '') +
@@ -239,7 +262,11 @@ function queueSection(items) {
       button(item.kind === 'refund' ? 'Review request' : 'Decide','decide-' + item.id,'primary') + '</div>' : '') + '</article>');
   return '<div class="metrics">' + groups.map(kind => '<div class="metric"><span>' + esc(queueName(kind)) +
     '</span><strong>' + pending.filter(item => item.kind === kind).length + '</strong></div>').join('') + '</div>' +
-    (rows.length ? rows.join('') : empty('No queued records.'));
+    (rows.length ? '<div class="form-grid">' +
+      select('Case type','caseKind',[['','All case types'],
+        ...Array.from(new Set(items.map(item => item.kind)),kind => [kind,queueName(kind)])]) +
+      select('Case status','caseStatus',[['','All statuses'],['pending','Pending'],['resolved','Decided']]) +
+      '</div><p class="fine" id="case-count" role="status"></p>' + rows.join('') : empty('No queued records.'));
 }
 function adminListings(data) {
   return '<form class="form filter-panel"><div class="form-grid">' + input('City','city','text',filters.city) +
@@ -307,6 +334,23 @@ export async function adminPage(current) {
         '"><strong>' + esc(item.action) + ' · ' + esc(item.target) + '</strong><p>' + esc(item.reason) + '</p><p class="fine">' + esc(item.email + ' · ' + date(item.created)) + '</p></div>').join('') :
         empty('No sensitive actions recorded.')) + '</div>') : ''));
   bindSections();
+  const caseKind = main.querySelector('[name=caseKind]');
+  const caseStatus = main.querySelector('[name=caseStatus]');
+  if (caseKind && caseStatus) {
+    const rows = [...main.querySelectorAll('[data-case-kind]')];
+    function filterCases() {
+      let visible = 0;
+      for (const row of rows) {
+        const group = row.dataset.caseState === 'pending' ? 'pending' : 'resolved';
+        row.hidden = Boolean((caseKind.value && caseKind.value !== row.dataset.caseKind) ||
+          (caseStatus.value && caseStatus.value !== group));
+        if (!row.hidden) visible++;
+      }
+      main.querySelector('#case-count').textContent = visible === 1 ? '1 case shown' : visible + ' cases shown';
+    }
+    caseKind.onchange = caseStatus.onchange = filterCases;
+    filterCases();
+  }
   function filterRows(inputId,selector,key) {
     const field = main.querySelector(inputId);
     if (field) field.oninput = () => {

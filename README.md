@@ -36,6 +36,13 @@ illustrative and the demo cards and ratings are labeled.
 
 ## Try the main journeys
 
+- **Trip planning:** Open a place and choose **Add to trip**, then open **Trip plan**
+  to reorder or remove stops. The plan works without an account and stays in
+  the current browser; it does not sync across devices.
+- **Workspace tools:** Owners and staff can see reservations across the listings
+  they manage in **Business Dashboard → Reservations**. In **Command Center →
+  Attention**, filter your role's case queue by type and decision status.
+
 - **Nepal map:** Select any of the 77 district boundaries or search the
   directory. Switch to **Places** to show matching pins. Top places are
   grouped by category and follow the province, district and search filters.
