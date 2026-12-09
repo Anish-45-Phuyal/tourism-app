@@ -1,6 +1,7 @@
 import { districtGeometry, drawNepalAtlas } from './nepal-atlas.js';
 import { businessPage, adminPage } from './dashboard.js';
 import { directionsUrl, distance } from './distance.js';
+import { saveTrip, tripPage, tripStops } from './trip.js';
 
 export const main = document.querySelector('#main');
 const modal = document.querySelector('#modal');
@@ -126,51 +127,6 @@ function nav(page) {
   areaButton.innerHTML = icon('pin') + '<span>' + esc(state.area.label) + '</span> <span aria-hidden="true">⌄</span>';
   areaButton.setAttribute('aria-label','Change area: ' + state.area.label);
 }
-function tripStops() {
-  const stops = savedLocal('tripStops');
-  return Array.isArray(stops) ? stops : [];
-}
-function saveTrip(stops) {
-  try {
-    localStorage.setItem('roamly:tripStops', JSON.stringify(stops));
-    return true;
-  } catch {
-    toast('This browser could not save your trip plan.');
-    return false;
-  }
-}
-function tripPage() {
-  const stops = tripStops();
-  main.innerHTML = '<section class="page-banner"><h1>Trip plan</h1><p>Build an ordered list of stops. This plan stays in this browser.</p>' +
-    '<a class="outline" href="#nepal">Browse Nepal</a></section><section class="panel stack spacer" aria-label="Planned stops">' +
-    (stops.length ? '<ol class="trip-stops">' + stops.map((stop,index) =>
-      '<li><div class="stack"><h2><a class="text-link" href="#place/' + Number(stop.id) + '">' + esc(stop.name) +
-      '</a></h2><p class="muted">' + esc(stop.city) + '</p></div><div class="actions">' +
-      (index > 0 ? button('Move up','up-' + index) : '') +
-      (index < stops.length - 1 ? button('Move down','down-' + index) : '') +
-      button('Remove','remove-stop-' + index,'ghost') + '</div></li>').join('') + '</ol>' :
-      '<p class="empty">No stops yet. Open a place and choose Add to trip.</p>') + '</section>';
-  stops.forEach((stop,index) => {
-    function move(offset) {
-      const updated = [...stops];
-      updated.splice(index,1);
-      updated.splice(index + offset,0,stop);
-      if (!saveTrip(updated)) return;
-      tripPage();
-      const next = findAction(main,(offset < 0 ? 'up-' : 'down-') + (index + offset));
-      (next || findAction(main,'remove-stop-' + (index + offset)))?.focus();
-      toast('Stop moved.');
-    }
-    action(findAction(main,'up-' + index),() => move(-1));
-    action(findAction(main,'down-' + index),() => move(1));
-    action(findAction(main,'remove-stop-' + index),() => {
-      if (!saveTrip(stops.filter((_,position) => position !== index))) return;
-      tripPage();
-      (findAction(main,'remove-stop-' + Math.min(index,stops.length - 2)) || main.querySelector('.page-banner a'))?.focus();
-      toast('Stop removed.');
-    });
-  });
-}
 function activateArea(area) {
   state.area = area;
   state.radius = state.session.radius;
@@ -178,7 +134,7 @@ function activateArea(area) {
   closeDialog();
   void render();
 }
-function locate(quiet = false, changeArea = true) {
+export function locate(quiet = false, changeArea = true) {
   if (locPending) return;
   if (!navigator.geolocation) {
     if (!quiet) toast('Location is unavailable. Choose an area or drop a pin.');
@@ -615,7 +571,7 @@ async function placePage(id,generation) {
   action(findAction(main,'add-trip'),async () => {
     const stops = tripStops();
     if (!stops.some(stop => Number(stop.id) === Number(id)) &&
-        !saveTrip([...stops,{id:Number(id),name:place.name,city:place.city}])) return;
+        !saveTrip([...stops,{id:place.id,name:place.name,city:place.city,lat:place.lat,lon:place.lon}])) return;
     await render();
     main.querySelector('a[href="#trip"]')?.focus();
     toast('Added to your trip plan.');
@@ -742,7 +698,7 @@ export async function render() {
     else if (page === 'nepal') await nepalPage(generation);
     else if (page === 'place' && /^\d+$/.test(id)) await placePage(id,generation);
     else if (page === 'saved') await savedPage(generation);
-    else if (page === 'trip') tripPage();
+    else if (page === 'trip') await tripPage(() => generation === currentRender);
     else if (page === 'profile') await profilePage(generation);
     else if (page === 'payment' && /^\d+$/.test(id)) await paymentPage(id,generation);
     else if (page === 'business') await businessPage(() => generation === currentRender);

@@ -53,9 +53,14 @@ illustrative and the demo cards and ratings are labeled.
   an active account after reviewing it, or revoke that verification. That
   status appears on the user's own profile and does not grant permissions.
 
-- **Trip planning:** Open a place and choose **Add to trip**, then open **Trip plan**
-  to reorder or remove stops. The plan works without an account and stays in
-  the current browser; it does not sync across devices.
+- **Trip planning:** Start with a district-specific suggestion for Culture &
+  heritage, Nature & adventure, Food & markets, or a Weekend getaway, or add
+  any place from its detail page. Choose a starting point and travel mode,
+  set a departure time and visit durations, and reorder or remove stops.
+  The planner shows travel distance, time by leg, approximate arrivals,
+  visit time and total trip time. Add a return leg when starting from your
+  location or selected area. The plan works without an account and stays
+  in the current browser; it does not sync across devices.
 - **Workspace tools:** Owners and staff can see reservations across the listings
   they manage in **Business Dashboard → Reservations**. In **Command Center →
   Attention**, filter your role's case queue by type and decision status.
@@ -124,6 +129,14 @@ deployment, use an HTTPS reverse proxy, configure `ROAMLY_ORIGIN` and
 HTTPS is also needed for device geolocation and browser installation away from
 localhost. OpenStreetMap supplies online map tiles. Pins and the external
 directions link remain usable when tiles are unavailable.
+
+Trip plans work without a routing service: they show straight-line distances
+and rough time estimates, with Google Maps directions per leg. To offer
+in-app mapped distance and travel time, set the relevant
+`ROAMLY_ROUTER_DRIVING`, `ROAMLY_ROUTER_WALKING`, or `ROAMLY_ROUTER_CYCLING`
+value to the base URL of an OSRM instance serving that mode. The planner
+requests that service only when the traveler selects **Calculate mapped
+route**. If no route is available, the planner keeps its rough estimates.
 
 Live provider checkout is intentionally disabled. A Nepal launch needs current
 merchant terms and sandbox credentials from a provider such as eSewa or Khalti,

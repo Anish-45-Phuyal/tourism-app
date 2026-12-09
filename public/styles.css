@@ -220,7 +220,11 @@ details>summary{cursor:pointer;padding:8px 0;font-weight:750}
 .trip-stops li {padding:14px;background:#f3f7f3;border:1px solid var(--line);border-radius:12px}
 .trip-stops li::marker {color:var(--forest);font-weight:800}
 .trip-stops li .actions {margin-top:10px}
-.trip-stops h2 {font-size:1.25rem}
+.trip-stops h3 {font-size:1.25rem}
+.trip-suggested {display:grid;gap:6px;margin:0;padding-inline-start:1.4rem}
+.trip-stop-actions label {display:flex;align-items:center;gap:8px}
+.trip-stop-actions input {width:5rem;padding:8px;border:1px solid var(--line);border-radius:8px}
+html {scroll-padding-block:80px calc(70px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:no-preference) {
   .hero-copy,.page-banner {animation: rise-in 360ms ease-out both}
   dialog[open] {animation: rise-in 180ms ease-out both}

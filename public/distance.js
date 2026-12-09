@@ -5,10 +5,11 @@ export function distance(lat, lon, place) {
   return 12742 * Math.asin(Math.sqrt(Math.min(a, 1)));
 }
 
-export function directionsUrl(place, origin, travelMode) {
+export function directionsUrl(place, origin, travelMode, waypoints = []) {
   const coordinates = point => point.lat + ',' + point.lon;
   const params = new URLSearchParams({ api:'1',destination:coordinates(place) });
   if (origin) params.set('origin',coordinates(origin));
   if (travelMode) params.set('travelmode',travelMode);
+  if (waypoints.length) params.set('waypoints',waypoints.map(coordinates).join('|'));
   return 'https://www.google.com/maps/dir/?' + params;
 }

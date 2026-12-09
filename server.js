@@ -7,6 +7,7 @@ import { categories, areas, distance, rank, openNow } from './discovery.js';
 import { provinces } from './nepal.js';
 import { nepalDistricts, nationwidePlaces } from './nepal-map.js';
 import { availableSlots, createPayment, receiveSandboxWebhook, sandboxEnabled, simulate } from './payments.js';
+import { routedLegs } from './trip-routing.js';
 
 const activeCategories = () => JSON.parse(setting('categories') || 'null') || categories;
 const activeAreas = () => [...new Map([...areas,...(JSON.parse(setting('areas') || '[]') || [])]
@@ -98,6 +99,11 @@ const statsSql = `SELECT p.*, p.seed_count+coalesce(r.total,0) review_count,
  coalesce(r.recent,0) recent FROM places p LEFT JOIN (SELECT place_id,count(*) total,sum(stars) points,
  sum(created>=datetime('now','-90 days')) recent FROM reviews WHERE state='visible' GROUP BY place_id) r ON r.place_id=p.id`;
 const published = id => get(statsSql + " WHERE p.id=? AND p.state='published'", id) || fail(404, 'This place is unavailable.');
+const tripRouters = {
+  driving:process.env.ROAMLY_ROUTER_DRIVING,
+  walking:process.env.ROAMLY_ROUTER_WALKING,
+  bicycling:process.env.ROAMLY_ROUTER_CYCLING
+};
 function views(place, user) {
   const reviews = all(`SELECT r.id,r.user_id,r.stars,r.body,r.photo,r.reply,r.created,u.name,
     EXISTS(SELECT 1 FROM bookings b JOIN slots s ON s.id=b.slot_id
@@ -154,6 +160,7 @@ function throttle(ctx, key, max, seconds) {
 
 route('GET','/api/session', ({user}) => ({
   user: publicUser(user) || null, sandbox: sandboxEnabled(), categories:activeCategories(), areas:activeAreas(), provinces, districts:nepalDistricts,
+  routeModes:Object.keys(tripRouters).filter(mode => tripRouters[mode]),
   help:setting('help'), onboarding:setting('onboarding'),
   featured:{ name:setting('featuredName'),category:setting('featuredCategory') },
   radius: Number(setting('radius')), announcement: setting('announcement'),
@@ -204,6 +211,25 @@ route('GET','/api/nepal', ctx => {
     category:str(ctx.url.searchParams.get('category'),40),
     query:str(ctx.url.searchParams.get('q'),120)
   });
+});
+route('POST','/api/trip/stops', ctx => {
+  const { ids } = ctx.body;
+  if (!Array.isArray(ids) || ids.length > 25 || !ids.every(id => Number.isSafeInteger(id) && id > 0)) {
+    fail(400,'Choose up to 25 places.');
+  }
+  return ids.map(id => get(`SELECT id,name,city,lat,lon FROM places WHERE state='published' AND id=
+    coalesce((SELECT destination FROM listing_aliases WHERE source=?),?)`,id,id) || null);
+});
+route('POST','/api/trip/route', async ctx => {
+  throttle(ctx,'trip-route',30,60);
+  const { mode,points } = ctx.body;
+  if (!Object.hasOwn(tripRouters,mode) || !Array.isArray(points) || points.length < 2 || points.length > 27) {
+    fail(400,'Choose a valid travel mode and itinerary.');
+  }
+  const routePoints = points.map(point => ({
+    lat:number(point?.lat,-90,90),lon:number(point?.lon,-180,180)
+  }));
+  return { legs:await routedLegs(tripRouters[mode],routePoints) };
 });
 route('GET','/api/places/:id', ctx => {
   const alias = get('SELECT destination FROM listing_aliases WHERE source=?',ctx.ids.id);
