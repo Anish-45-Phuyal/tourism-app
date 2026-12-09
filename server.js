@@ -36,7 +36,7 @@ function httpsLink(value) {
   } catch {}
   fail(400, 'Use an HTTPS link.');
 }
-const publicUser = user => user && ({ id: user.id, name: user.name, email: user.email, role: user.role });
+const publicUser = user => user && ({ id: user.id, name: user.name, email: user.email, role: user.role, verified_at: user.verified_at });
 function session(req) {
   const token = req.headers.cookie?.match(/(?:^|; )roamly=([a-f0-9]{64})(?:;|$)/)?.[1];
   return token && get(`SELECT u.*, s.token session_token FROM sessions s JOIN users u ON u.id=s.user_id
@@ -453,6 +453,7 @@ const queuePermissions = {
 };
 route('GET','/api/admin', ctx => {
   const user = admin(ctx, 'moderator','support','finance');
+  const query = str(ctx.url.searchParams.get('q'),120);
   const city = str(ctx.url.searchParams.get('city'));
   const category = str(ctx.url.searchParams.get('category'));
   const since = str(ctx.url.searchParams.get('since'));
@@ -464,9 +465,10 @@ route('GET','/api/admin', ctx => {
     FROM payments WHERE created>=? ORDER BY id DESC LIMIT 200`, since) : [];
   return {
     role: user.role, queue, transactions,
-    listings: (showAll || user.role === 'moderator') ? all(`SELECT id,name,city,category,state,sponsored,description,address,price,photo,lat,lon,opens,closes
-      FROM places WHERE (?='' OR city=?) AND (?='' OR category=?) AND updated>=? ORDER BY id DESC LIMIT 250`, city,city,category,category,since) : [],
-    users: showAll ? all('SELECT id,name,email,role,status,created FROM users ORDER BY id DESC LIMIT 200') : [],
+    listings: (showAll || user.role === 'moderator') ? all(`SELECT id,name,city,category,state,sponsored,description,address,price,photo,lat,lon,opens,closes,
+      verified_at,demo,district_guide FROM places WHERE (?='' OR city=?) AND (?='' OR category=?) AND updated>=?
+      AND (?='' OR instr(lower(name),lower(?))>0 OR CAST(id AS TEXT)=?) ORDER BY id DESC LIMIT 250`, city,city,category,category,since,query,query,query) : [],
+    users: showAll ? all('SELECT id,name,email,role,status,created,verified_at FROM users ORDER BY id DESC LIMIT 200') : [],
     audit: showAll ? all('SELECT a.*,u.email FROM audit a JOIN users u ON u.id=a.actor ORDER BY a.id DESC LIMIT 300') : [],
     coverage: showAll ? all(`SELECT city,query,count(*) searches,sum(results=0) zero_results FROM activity
       WHERE kind='search' AND (?='' OR city=?) AND created>=? GROUP BY city,query ORDER BY zero_results DESC,searches DESC LIMIT 100`, city,city,since) : [],
@@ -553,6 +555,37 @@ route('POST','/api/admin/users/:id/inspect', ctx => {
     account, memberships: all('SELECT b.name,m.role FROM businesses b JOIN members m ON m.business_id=b.id WHERE m.user_id=?',account.id),
     requests: all('SELECT kind,state,created FROM queue WHERE user_id=? ORDER BY id DESC LIMIT 30',account.id)
   };
+});
+route('POST','/api/admin/users/:id/verification', ctx => {
+  const actor = sensitive(ctx);
+  const detail = reason(ctx);
+  const { verified } = ctx.body;
+  if (typeof verified !== 'boolean') fail(400,'Choose a verification status.');
+  const target = get('SELECT id,role,status FROM users WHERE id=?',ctx.ids.id);
+  if (!target) fail(404,'Account not found.');
+  if (target.role === 'admin') fail(403,'The Super Admin cannot be changed here.');
+  if (verified && target.status !== 'active') fail(409,'Only active accounts can be verified.');
+  transaction(() => {
+    run('UPDATE users SET verified_at=CASE WHEN ? THEN coalesce(verified_at,CURRENT_TIMESTAMP) ELSE NULL END WHERE id=?',Number(verified),target.id);
+    record(actor.id,verified ? 'user.verify' : 'user.unverify',target.id,detail);
+  });
+  return { ok: true };
+});
+route('POST','/api/admin/listings/:id/verification', ctx => {
+  const actor = admin(ctx,'moderator');
+  const detail = reason(ctx);
+  const { verified } = ctx.body;
+  if (typeof verified !== 'boolean') fail(400,'Choose a verification status.');
+  const place = get('SELECT state,demo,district_guide FROM places WHERE id=?',ctx.ids.id);
+  if (!place) fail(404,'Listing not found.');
+  if (verified && (place.state !== 'published' || place.demo || place.district_guide)) {
+    fail(409,'Only published, non-demo places can be verified. District guides are not individual places.');
+  }
+  transaction(() => {
+    run('UPDATE places SET verified_at=CASE WHEN ? THEN coalesce(verified_at,CURRENT_TIMESTAMP) ELSE NULL END WHERE id=?',Number(verified),ctx.ids.id);
+    record(actor.id,verified ? 'listing.verify' : 'listing.unverify',ctx.ids.id,detail);
+  });
+  return { ok: true };
 });
 route('POST','/api/admin/listings', ctx => {
   const actor = admin(ctx);

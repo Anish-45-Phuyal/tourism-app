@@ -1,6 +1,6 @@
 import {
   action, api, button, category, check, closeDialog, date, esc, findAction, form, go, input, main,
-  mapView, money, photo, promptForm, reasonField, refreshSession, select, state, stateLabel, textarea, toast
+  mapView, money, photo, promptForm, reasonField, refreshSession, roleLabel, select, state, stateLabel, textarea, toast
 } from './app.js';
 
 const admins = [['attention','Attention'],['listings','Listings'],['people','Users & access'],['transactions','Transactions'],['coverage','Coverage'],['settings','Settings'],['catalog','Catalog & content'],['audit','Audit history']];
@@ -269,13 +269,16 @@ function queueSection(items) {
       '</div><p class="fine" id="case-count" role="status"></p>' + rows.join('') : empty('No queued records.'));
 }
 function adminListings(data) {
-  return '<form class="form filter-panel"><div class="form-grid">' + input('City','city','text',filters.city) +
+  return '<form class="form filter-panel"><div class="form-grid">' + input('Place name or ID','q','search',filters.q) + input('City','city','text',filters.city) +
     select('Category','category',[['','All categories'],...state.session.categories.map(item => [item[0],item[1]])],filters.category) +
     input('Updated since','since','date',filters.since) + '</div><div class="actions"><button class="primary">Apply filters</button>' +
     (data.role === 'admin' ? button('Create listing','admin-create') : '') + '</div></form>' +
     (data.listings.length ? table(['Listing','City','Category','State','Actions'],data.listings.map(place => [
-      esc(place.name) + (place.sponsored ? ' · Sponsored' : ''),esc(place.city),esc(category(place.category)),status(place.state),
-      button('Inspect','inspect-' + place.id) + (data.role === 'admin' ? button('Edit details','details-' + place.id) +
+      esc(place.name) + (place.sponsored ? ' · Sponsored' : '') + (place.verified_at ? ' &middot; Verified place' : ''),esc(place.city),esc(category(place.category)),status(place.state),
+      button('Inspect','inspect-' + place.id) +
+      (place.state === 'published' && !place.demo && !place.district_guide ?
+        button(place.verified_at ? 'Revoke verification' : 'Verify place','verify-place-' + place.id) : '') +
+      (data.role === 'admin' ? button('Edit details','details-' + place.id) +
         button('Status','state-' + place.id) + (place.state !== 'archived' ? button('Merge duplicate','merge-' + place.id) : '') : '')
     ])) : empty('No listings match.'));
 }
@@ -297,9 +300,12 @@ export async function adminPage(current) {
     panel('attention','Needs attention',(failed.length ? '<p class="badge amber">' + failed.length + ' failed payments · see Transactions</p>' : '') + queueSection(data.queue)) +
     (showListings ? panel('listings','Listings & ownership',adminListings(data)) : '') +
     (full ? panel('people','Users & access','<input id="people-search" class="standalone-input" type="search" aria-label="Search accounts" placeholder="Search name, email, or role">' +
-      '<div id="people-rows">' + data.users.map(user => '<div class="dash-card" data-person="' + esc(user.name + ' ' + user.email + ' ' + user.role) +
-      '"><strong>' + esc(user.name) + '</strong><p>' + esc(user.email + ' · ' + user.role + ' · ' + user.status) + '</p><div class="actions">' +
-      button('Inspect account','account-' + user.id) + (user.role !== 'admin' ? button('Change access','user-' + user.id) : '') + '</div></div>').join('') + '</div>') : '') +
+      '<div id="people-rows">' + data.users.map(user => '<div class="dash-card" data-person="' + esc(user.name + ' ' + user.email + ' ' + roleLabel(user.role)) +
+      '"><strong>' + esc(user.name) + '</strong><p>' + esc(user.email + ' · ' + roleLabel(user.role) + ' · ' + user.status) +
+      (user.verified_at ? ' &middot; Verified account' : '') + '</p><div class="actions">' +
+      button('Inspect account','account-' + user.id) + (user.role !== 'admin' ? button('Change access','user-' + user.id) : '') +
+      (user.role !== 'admin' && (user.status === 'active' || user.verified_at) ?
+        button(user.verified_at ? 'Revoke verification' : 'Verify account','verify-user-' + user.id) : '') + '</div></div>').join('') + '</div>') : '') +
     (showTransactions ? panel('transactions','Transactions','<div>' + button('Export CSV','export') + '</div>' +
       (data.transactions.length ? table(['ID','Flow','Amount','Discount','Sandbox fee','State','Provider','Date','Actions'],data.transactions.map(payment => [
         payment.id,esc(payment.kind),money(payment.amount),money(payment.discount),money(payment.platform_fee),status(payment.state),esc(payment.provider),esc(date(payment.created)),
@@ -379,6 +385,12 @@ export async function adminPage(current) {
   }
   for (const place of data.listings) {
     action(findAction(main,'inspect-' + place.id),() => preview(place));
+    const verification = place.verified_at ? 'Revoke verification' : 'Verify place';
+    action(findAction(main,'verify-place-' + place.id),() => promptForm(verification,
+      '<p>' + esc(place.name) + '</p>' + reasonField(),verification,async values => {
+        await api('/admin/listings/' + place.id + '/verification',{ ...values,verified:!place.verified_at });
+        go('admin');
+      }));
     action(findAction(main,'state-' + place.id),() => promptForm('Listing status',
       select('State','state',[['published','Published'],['changes','Changes requested'],['suspended','Suspended'],['archived','Archived']],place.state) +
       check('Sponsored placement','sponsored',!!place.sponsored) + reasonField(),'Update listing',async values => {
@@ -407,6 +419,12 @@ export async function adminPage(current) {
     showPin(document.querySelector('#modal'));
   });
   for (const user of data.users) {
+    const verification = user.verified_at ? 'Revoke verification' : 'Verify account';
+    action(findAction(main,'verify-user-' + user.id),() => promptForm(verification,
+      '<p>' + esc(user.email) + '</p>' + reasonField() + signCode(),verification,async values => {
+        await api('/admin/users/' + user.id + '/verification',{ ...values,verified:!user.verified_at });
+        go('admin');
+      }));
     action(findAction(main,'account-' + user.id),() => promptForm('Audited support view',reasonField(),'Inspect visible account details',async values => {
       const result = await api('/admin/users/' + user.id + '/inspect',values);
       setTimeout(() => promptForm('Account details','<p>' + esc(result.account.name + ' · ' + result.account.email + ' · ' + result.account.status) +
@@ -414,7 +432,7 @@ export async function adminPage(current) {
         '</p><p>' + esc(result.requests.length + ' recent requests') + '</p>','Done',() => {}),0);
     }));
     action(findAction(main,'user-' + user.id),() => promptForm('Change account access',
-      select('Platform role','role',[['traveler','Traveler'],['moderator','Moderator'],['support','Support'],['finance','Finance']],user.role) +
+      select('Platform role','role',[['traveler','Traveler'],['moderator','Place Admin'],['support','Support'],['finance','Finance']],user.role) +
       select('Status','status',[['active','Active'],['suspended','Suspended']],user.status) + reasonField() + signCode(),'Confirm access change',async values => {
         await api('/admin/users/' + user.id,values);
         go('admin');

@@ -43,6 +43,8 @@ export const date = value => value ? new Intl.DateTimeFormat('en-NP', { dateStyl
   .format(new Date(String(value).includes('T') ? value : value.replace(' ','T') + 'Z')) : '';
 export const category = key => state.session.categories.find(item => item[0] === key)?.[1] || key;
 export const stateLabel = key => ({ draft:'Draft', review:'Under review', published:'Published', changes:'Changes requested', suspended:'Suspended', archived:'Archived' }[key] || key);
+export const roleLabel = key => ({ admin:'Super Admin', moderator:'Place Admin', traveler:'Traveler', finance:'Finance', support:'Support' }[key] || key);
+const commandRoles = ['admin','moderator','finance','support'];
 export function photo(src) {
   return typeof src === 'string' && (/^\/images\/[a-z0-9-]+\.webp$/.test(src) || /^https:\/\//i.test(src)) ? esc(src) : '/images/trail.webp';
 }
@@ -113,9 +115,10 @@ export async function refreshSession() {
   state.session = await api('/session');
 }
 function nav(page) {
-  const tabs = [['explore','Explore'],['map','Map'],['saved','Saved'],['trip','Trip plan'],['profile','Profile']];
+  const tabs = [['explore','Explore'],['map','Map'],['saved','Saved'],['trip','Trip plan'],state.session.user ? ['profile','Profile'] : ['welcome','Sign in']];
   const active = page === 'nepal' ? 'map' : page === 'place' ? 'explore' : page;
-  const links = tabs.map(([key,label]) => '<a class="nav-link ' + (key === active ? 'active" aria-current="page' : '') + '" href="#' + key + '">' + icon(key) + esc(label) + '</a>').join('');
+  const links = tabs.map(([key,label]) => '<a class="nav-link ' + (key === active ? 'active" aria-current="page' : '') + '" href="#' + key + '">' +
+    icon(key === 'welcome' ? 'profile' : key) + esc(label) + '</a>').join('');
   document.querySelector('#desktop-nav').innerHTML = links;
   document.querySelector('#mobile-nav').innerHTML = links;
   areaButton.innerHTML = icon('pin') + '<span>' + esc(state.area.label) + '</span> <span aria-hidden="true">⌄</span>';
@@ -308,13 +311,16 @@ export function needUser(next) {
   signIn(next);
   return false;
 }
-function authDialog(register, next) {
-  const node = dialog(register ? 'Create a Roamly account' : 'Sign in to Roamly', '<form class="form">' +
+function authForm(register) {
+  return '<form class="form" method="post">' +
     (register ? input('Name','name','text','','required autocomplete="name"') : '') +
     input('Email','email','email','','required autocomplete="email"') +
     input('Password','password','password','','required minlength="12" maxlength="200" autocomplete="' + (register ? 'new-password' : 'current-password') + '"') +
     (register ? '' : '<details><summary>Super Admin verification</summary>' + input('Authenticator code','code','text','','inputmode="numeric" maxlength="6" autocomplete="one-time-code"') + '</details>') +
-    '<p class="form-error" role="alert"></p><button class="primary">' + (register ? 'Create account' : 'Sign in') + '</button></form><div class="spacer">' +
+    '<p class="form-error" role="alert"></p><button class="primary">' + (register ? 'Create account' : 'Sign in') + '</button></form>';
+}
+function authDialog(register, next) {
+  const node = dialog(register ? 'Create a Roamly account' : 'Sign in to Roamly', authForm(register) + '<div class="spacer">' +
     button(register ? 'Already have an account? Sign in' : 'Create an account','auth-switch','ghost') + '</div>');
   action(findAction(node,'auth-switch'),() => authDialog(!register,next));
   form(node.querySelector('form'),async data => {
@@ -323,6 +329,23 @@ function authDialog(register, next) {
     await refreshSession();
     await render();
     if (next) await next();
+  });
+}
+function welcomePage(register = false) {
+  main.innerHTML = '<div class="welcome-layout"><section class="hero"><img class="hero-image" src="/images/trail.webp" alt="">' +
+    '<div class="hero-copy"><h1>Find somewhere worth going.</h1><p>Discover places, food, and things to do across Nepal.</p>' +
+    '<div class="spacer"><a class="outline welcome-guest" href="#explore">Explore as a guest</a></div></div></section>' +
+    '<section class="panel stack"><h2>' + (register ? 'Create a traveler account' : 'Sign in to Roamly') + '</h2>' +
+    (register ? '' : '<p class="muted">Travelers and admins sign in here. Your account determines what you can access.</p>') +
+    authForm(register) + button(register ? 'Back to sign in' : 'Create a traveler account','auth-switch','ghost') + '</section></div>';
+  action(findAction(main,'auth-switch'),() => {
+    welcomePage(!register);
+    main.querySelector('form input').focus();
+  });
+  form(main.querySelector('form'),async data => {
+    await api(register ? '/register' : '/login',data);
+    await refreshSession();
+    go(commandRoles.includes(state.session.user?.role) ? 'admin' : 'explore');
   });
 }
 function placeArtwork(place, className = '') {
@@ -334,7 +357,8 @@ function card(place) {
   return '<article class="card"><a href="#place/' + place.id + '"><div class="card-image">' + placeArtwork(place) +
     (place.sponsored ? '<span class="badge amber">Sponsored</span>' : place.demo ? '<span class="badge">Demo</span>' :
       place.district_guide ? '<span class="badge">District guide</span>' : place.editorial_rank ? '<span class="badge">Curated</span>' : '') +
-    '</div><div class="card-content"><p class="fine">' + esc(category(place.category)) + '</p><h3>' + esc(place.name) + '</h3><div class="card-meta">' +
+    '</div><div class="card-content"><p class="fine">' + esc(category(place.category)) + (place.verified_at ? ' &middot; Verified place' : '') +
+    '</p><h3>' + esc(place.name) + '</h3><div class="card-meta">' +
     (place.review_count ? '<span><span class="star">★</span> ' + place.rating.toFixed(1) + ' (' + place.review_count + ')</span>' :
       '<span>' + (place.editorial_rank ? 'No reviews yet' : 'New') + '</span>') +
     (Number.isFinite(place.km) ? '<span>· ' + place.km.toFixed(1) + ' km</span>' : '') +
@@ -520,6 +544,7 @@ async function placePage(id,generation) {
   const planned = tripStops().some(stop => Number(stop.id) === Number(id));
   main.innerHTML = '<a class="text-link" href="' + (place.editorial_rank ? '#nepal' : '#explore') + '">← Back to Explore</a><div class="spacer">' + placeArtwork(place,'detail-photo') + '</div>' +
     '<div class="detail-summary"><div class="row"><span class="badge">' + esc(category(place.category)) + '</span>' +
+    (place.verified_at ? '<span class="badge">Verified place</span>' : '') +
     (place.demo ? '<span class="badge amber">Demo listing</span>' : '') + (place.sponsored ? '<span class="badge amber">Sponsored</span>' : '') +
     (place.editorial_rank ? '<span class="badge">Curated · ' + esc(place.province) + '</span>' : '') +
     '</div><h1 class="detail-title">' + esc(place.name) + '</h1><p class="muted">' + esc(place.address + ', ' + place.city) + '</p><div class="actions">' +
@@ -614,8 +639,9 @@ async function profilePage(generation) {
   const profile = await api('/profile');
   if (generation !== currentRender) return;
   main.innerHTML = '<div class="stack"><section class="panel stack"><h1>' + esc(user.name) + '</h1><p class="muted">' + esc(user.email) +
+    ' &middot; ' + esc(roleLabel(user.role)) + (user.verified_at ? ' &middot; Verified account' : '') +
     '</p><div class="actions">' + (state.session.business ? '<a class="primary" href="#business">Business Dashboard</a>' : button('Apply for business access','apply')) +
-    (['admin','moderator','finance','support'].includes(user.role) ? '<a class="primary" href="#admin">Command Center</a>' : '') +
+    (commandRoles.includes(user.role) ? '<a class="primary" href="#admin">Command Center</a>' : '') +
     button('Suggest a public place','suggest') + button('Contact support','support') + button('Sign out','logout','ghost') + '</div>' +
     (state.session.help ? '<details><summary>Help</summary><p>' + esc(state.session.help) + '</p></details>' : '') + '</section>' +
     '<section class="panel stack"><h2>Bookings</h2>' + (profile.bookings.length ? profile.bookings.map(item =>
@@ -629,7 +655,7 @@ async function profilePage(generation) {
     [...profile.requests.map(item => ({message:item.kind + ' · ' + item.state + (item.reason ? ' · ' + item.reason : ''),created:item.created})),
       ...profile.notifications].map(item => '<div class="dash-card"><p>' + esc(item.message) + '</p><p class="fine">' + esc(date(item.created)) + '</p></div>').join('') +
     (!profile.notifications.length && !profile.requests.length ? '<p class="muted">No updates yet.</p>' : '') + '</section></div>';
-  action(findAction(main,'logout'),async () => { await api('/logout',{}); await refreshSession(); await render(); });
+  action(findAction(main,'logout'),async () => { await api('/logout',{}); await refreshSession(); go('welcome'); });
   for (const item of profile.moderatedReviews) action(findAction(main,'appeal-' + item.id),() =>
     promptForm('Appeal the review decision',reasonField(),'Send appeal',async data => {
       await api('/reviews/' + item.id + '/appeal',data);
@@ -670,10 +696,14 @@ async function paymentPage(id,generation) {
 }
 export async function render() {
   const generation = ++currentRender;
-  const [page,id] = (location.hash.slice(1) || 'explore').split('/');
+  const [page,id] = (location.hash.slice(1) || (state.session.user ? 'explore' : 'welcome')).split('/');
   nav(page);
   try {
-    if (page === 'explore' || page === 'map') await discoveryPage(page,generation);
+    if (page === 'welcome') {
+      if (state.session.user) go('profile');
+      else welcomePage();
+    }
+    else if (page === 'explore' || page === 'map') await discoveryPage(page,generation);
     else if (page === 'nepal') await nepalPage(generation);
     else if (page === 'place' && /^\d+$/.test(id)) await placePage(id,generation);
     else if (page === 'saved') await savedPage(generation);

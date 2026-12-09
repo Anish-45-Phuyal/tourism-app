@@ -19,13 +19,15 @@ data. There are no npm dependencies.
    npm.cmd start
    ```
 
-3. During admin setup, enter your email and a password of at least 12
-   characters. Add the displayed key to an authenticator app as a time-based
-   account, and store it securely. The terminal command provisions a single
-   Super Admin. Public registration creates traveler accounts only.
-4. Open http://127.0.0.1:3000 in your browser. Sign in through **Profile**.
-   Expand **Super Admin verification** to enter the current code, then open
-   **Command Center**.
+3. Run owner setup on the host against the same database used by the app.
+   Enter your own email and a password of at least 12 characters. If your
+   email already belongs to a Roamly account, setup asks before upgrading it
+   and replacing its password. Add the displayed key to an authenticator app
+   as a time-based account and keep a private backup. The command provisions
+   one Super Admin and refuses to overwrite an existing one.
+4. Open http://127.0.0.1:3000 (or the port your server reports). On the first
+   page, enter your email and password, then expand **Super Admin verification**
+   and enter the current authenticator code. This opens **Command Center**.
 
 On macOS/Linux, use `cp .env.example .env` and replace `npm.cmd` with `npm`.
 The seed command is optional and safe to repeat. The database lives at
@@ -35,6 +37,21 @@ it or running upgrades. Photos are entered as links. Demo photography is
 illustrative and the demo cards and ratings are labeled.
 
 ## Try the main journeys
+
+- **Traveler and Place Admin sign-in:** Public registration creates traveler
+  accounts only. To delegate moderation, ask the person to create their own
+  account. As Super Admin, open **Command Center → Users & access → Change
+  access**, select **Place Admin**, and confirm with your authenticator. They
+  sign in again with their own password. Place Admins can moderate listings
+  and reviews and verify places, but cannot manage users, roles, finances,
+  or platform settings.
+- **Verification:** In **Command Center → Listings**, search by place name
+  or ID and inspect the record before choosing **Verify place**. A published,
+  non-demo place gets a badge on its discovery cards and detail page. Verification
+  does not change search rank or the top-place order. Core listing edits or
+  unpublishing clear it. In **Users & access**, only the Super Admin can verify
+  an active account after reviewing it, or revoke that verification. That
+  status appears on the user's own profile and does not grant permissions.
 
 - **Trip planning:** Open a place and choose **Add to trip**, then open **Trip plan**
   to reorder or remove stops. The plan works without an account and stays in
