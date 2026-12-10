@@ -23,6 +23,11 @@ beer gardens from the same POI layers, without the five-per-district cap.
 It excludes source records already present in the general catalog and
 obvious non-nightlife names.
 
+`nepal-cafes.json` uses the same snapshot, ODbL license and row format. It
+adds named cafés and bakeries from the POI layers without the original
+five-per-district cap, excluding existing source records and obvious
+non-food results such as internet cafés.
+
 ## Stays
 
 The seven JSON files under `stays/` use the same snapshot, ODbL license and

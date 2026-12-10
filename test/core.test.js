@@ -134,6 +134,9 @@ test('every district is present on the map and has its own discoverable guide', 
   const cafes = nationwidePlaces(places,{province:'Gandaki',district:'Kaski',category:'cafe'});
   assert.ok(cafes.some(place => place.osm_source));
   assert.ok(cafes.every(place => !place.demo && place.district === 'Kaski' && place.category === 'cafe'));
+  const nationalCafes = nationwidePlaces(places,{category:'cafe'}).filter(place => !place.demo);
+  assert.ok(nationalCafes.length > 1700);
+  assert.ok(new Set(nationalCafes.map(place => place.district)).size >= 50);
   const mapped = national.filter(place => place.osm_source);
   assert.ok(mapped.length > 2000);
   assert.equal(new Set(mapped.map(place => place.category)).size,10);

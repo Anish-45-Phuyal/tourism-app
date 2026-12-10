@@ -38,6 +38,11 @@ illustrative and the demo cards and ratings are labeled.
 
 ## Try the main journeys
 
+- **Cafés & Bakeries:** Open the Cafés category and its national directory to
+  search by name or browse the catalog by district. Browse all 77 districts,
+  including districts with no mapped listings yet. Signed-in travelers can
+  suggest missing cafés and bakeries for moderation.
+
 - **Stays:** Open the Stays category and its district directory to view
   accommodation in all 77 districts. Filter by lodge, resort, hotel,
   guesthouse or homestay, or search by name. Counts represent Roamly's catalog
