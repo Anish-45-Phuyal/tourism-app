@@ -7,7 +7,7 @@ import { categories, areas, distance, rank, openNow } from './discovery.js';
 import { provinces } from './nepal.js';
 import { districtAt, nepalDistricts, nationwidePlaces } from './nepal-map.js';
 import { availableSlots, createPayment, receiveSandboxWebhook, sandboxEnabled, simulate } from './payments.js';
-import { routedLegs } from './trip-routing.js';
+import { routedJourney } from './trip-routing.js';
 
 const activeCategories = () => JSON.parse(setting('categories') || 'null') || categories;
 const activeAreas = () => [...new Map([...areas,...(JSON.parse(setting('areas') || '[]') || [])]
@@ -212,6 +212,20 @@ route('GET','/api/nepal', ctx => {
     query:str(ctx.url.searchParams.get('q'),120)
   });
 });
+route('GET','/api/trails/nearby', ctx => {
+  const lat = number(ctx.url.searchParams.get('lat'),-90,90);
+  const lon = number(ctx.url.searchParams.get('lon'),-180,180);
+  const radius = number(ctx.url.searchParams.get('radius') ?? 5,1,25);
+  const category = str(ctx.url.searchParams.get('category'),36);
+  const latDelta = radius / 110;
+  const lonDelta = Math.min(180,radius / (110 * Math.max(0.001,Math.cos((Math.abs(lat) + latDelta) * Math.PI / 180))));
+  const places = all(statsSql + ` WHERE p.state='published' AND p.demo=0 AND p.district_guide=0
+    AND p.lat BETWEEN ? AND ? AND (abs(p.lon-?)<=? OR abs(p.lon-?)>=360-?)
+    AND (?='' OR p.category=?)`,lat-latDelta,lat+latDelta,lon,lonDelta,lon,lonDelta,category,category)
+    .map(place => ({...place,km:distance(lat,lon,place)})).filter(place => place.km <= radius)
+    .sort((a,b) => a.km - b.km || a.id - b.id);
+  return { total:places.length,places:places.slice(0,40) };
+});
 route('POST','/api/trip/stops', ctx => {
   const { ids } = ctx.body;
   if (!Array.isArray(ids) || ids.length > 25 || !ids.every(id => Number.isSafeInteger(id) && id > 0)) {
@@ -229,7 +243,7 @@ route('POST','/api/trip/route', async ctx => {
   const routePoints = points.map(point => ({
     lat:number(point?.lat,-90,90),lon:number(point?.lon,-180,180)
   }));
-  return { legs:await routedLegs(tripRouters[mode],routePoints) };
+  return await routedJourney(tripRouters[mode],routePoints,ctx.body.geometry === true) ?? {legs:null,path:null};
 });
 route('GET','/api/places/:id', ctx => {
   const alias = get('SELECT destination FROM listing_aliases WHERE source=?',ctx.ids.id);

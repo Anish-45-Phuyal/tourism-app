@@ -2,6 +2,7 @@ import { districtGeometry, drawNepalAtlas } from './nepal-atlas.js';
 import { businessPage, adminPage } from './dashboard.js';
 import { directionsUrl, distance } from './distance.js';
 import { saveTrip, tripPage, tripStops } from './trip.js';
+import { mapJourney, mountainPage } from './mountains.js';
 
 export const main = document.querySelector('#main');
 const modal = document.querySelector('#modal');
@@ -119,7 +120,7 @@ export async function refreshSession() {
 }
 function nav(page) {
   const tabs = [['explore','Explore'],['map','Map'],['saved','Saved'],['trip','Trip plan'],state.session.user ? ['profile','Profile'] : ['welcome','Sign in']];
-  const active = page === 'nepal' ? 'map' : page === 'place' || Object.hasOwn(directories,page) ? 'explore' : page;
+  const active = ['nepal','mountains'].includes(page) ? 'map' : page === 'place' || Object.hasOwn(directories,page) ? 'explore' : page;
   const links = tabs.map(([key,label]) => '<a class="nav-link ' + (key === active ? 'active" aria-current="page' : '') + '" href="#' + key + '">' +
     icon(key === 'welcome' ? 'profile' : key) + esc(label) + '</a>').join('');
   document.querySelector('#desktop-nav').innerHTML = links;
@@ -207,11 +208,10 @@ function coordinates(lat,lon,zoom) {
   const scale = (2 ** zoom) * 256;
   return [(lon+180)/360*scale,(1-Math.asinh(Math.tan(adjusted))/Math.PI)/2*scale];
 }
-export function mapView(host, center, places, { small = false, radius = 5, onPick } = {}) {
+export function mapView(host, center, places, { small = false, radius = 5, onPick, onSelect, path = [], mapped = false } = {}) {
   host.innerHTML = '<div class="map' + (small ? ' small' : '') + '" aria-label="Map"><span class="map-key">' + esc(center.label || center.name || 'Map pin') + '</span><span class="map-offline" hidden>Map tiles unavailable · pins use real coordinates</span><a class="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>';
   const map = host.firstElementChild;
-  const zoom = small ? 14 : radius > 50 ? 9 : radius > 20 ? 10 : radius > 9 ? 11 : 12;
-  const [cx,cy] = coordinates(center.lat,center.lon,zoom);
+  let zoom = small ? 14 : radius > 50 ? 9 : radius > 20 ? 10 : radius > 9 ? 11 : 12;
   let offsetX;
   let offsetY;
   const draw = () => {
@@ -219,9 +219,20 @@ export function mapView(host, center, places, { small = false, radius = 5, onPic
     const h = map.clientHeight;
     if (!w || !h || map.dataset.width === String(w)) return;
     map.dataset.width = String(w);
+    let [cx,cy] = coordinates(center.lat,center.lon,zoom);
+    if (path.length > 1) {
+      const projected = path.map(point => coordinates(point.lat,point.lon,0));
+      const xs = projected.map(([x]) => x);
+      const ys = projected.map(([,y]) => y);
+      const left = Math.min(...xs),right = Math.max(...xs),top = Math.min(...ys),bottom = Math.max(...ys);
+      const scale = Math.min((w-60)/Math.max(right-left,0.00001),(h-60)/Math.max(bottom-top,0.00001));
+      zoom = Math.max(2,Math.min(14,Math.floor(Math.log2(Math.max(1,scale)))));
+      cx = (left+right)/2 * 2 ** zoom;
+      cy = (top+bottom)/2 * 2 ** zoom;
+    }
     offsetX = cx-w/2;
     offsetY = cy-h/2;
-    map.querySelectorAll('.tile,.marker').forEach(item => item.remove());
+    map.querySelectorAll('.tile,.marker,.route-overlay').forEach(item => item.remove());
     const n = 2 ** zoom;
     for (let x=Math.floor(offsetX/256); x<=Math.floor((offsetX+w)/256);x++) {
       for (let y=Math.floor(offsetY/256);y<=Math.floor((offsetY+h)/256);y++) {
@@ -240,22 +251,41 @@ export function mapView(host, center, places, { small = false, radius = 5, onPic
         map.append(tile);
       }
     }
+    if (path.length > 1) {
+      const ns = 'http://www.w3.org/2000/svg';
+      const overlay = document.createElementNS(ns,'svg');
+      overlay.setAttribute('class','route-overlay');
+      overlay.setAttribute('viewBox','0 0 ' + w + ' ' + h);
+      overlay.setAttribute('aria-hidden','true');
+      const line = document.createElementNS(ns,'polyline');
+      line.setAttribute('points',path.map(point => {
+        const [x,y] = coordinates(point.lat,point.lon,zoom);
+        return (x-offsetX) + ',' + (y-offsetY);
+      }).join(' '));
+      if (!mapped) line.setAttribute('stroke-dasharray','7 5');
+      overlay.append(line);
+      map.append(overlay);
+    }
     const marker = document.createElement('span');
     marker.className = 'marker center';
     marker.style.left = '50%';
     marker.style.top = '50%';
     marker.innerHTML = icon('pin');
-    map.append(marker);
+    if (!path.length) map.append(marker);
     for (const [index,place] of places.entries()) {
       const [x,y] = coordinates(place.lat,place.lon,zoom);
       if (x-offsetX < 8 || x-offsetX > w-8 || y-offsetY < 8 || y-offsetY > h-8) continue;
       const link = document.createElement('a');
       link.className = 'marker';
-      link.href = '#place/' + place.id;
+      link.href = onSelect ? '#map' : '#place/' + place.id;
       link.setAttribute('aria-label',place.name);
       link.style.left = (x-offsetX) + 'px';
       link.style.top = (y-offsetY) + 'px';
       link.textContent = index + 1;
+      if (onSelect) link.onclick = event => {
+        event.preventDefault();
+        onSelect(place,index);
+      };
       map.append(link);
     }
     if (onPick) map.onclick = event => {
@@ -331,13 +361,14 @@ function card(place) {
     '</p><h3>' + esc(place.name) + '</h3><div class="card-meta">' +
     (place.review_count ? '<span><span class="star">★</span> ' + place.rating.toFixed(1) + ' (' + place.review_count + ')</span>' :
       '<span>' + (place.editorial_rank || place.osm_source ? 'No reviews yet' : 'New') + '</span>') +
-    (state.position ? '<span>&middot; ' + distanceFromHere(place) + '</span>' :
+    (place.stageDistance ? '<span>&middot; ' + esc(place.stageDistance) + ' from stage</span>' :
+      state.position ? '<span>&middot; ' + distanceFromHere(place) + '</span>' :
       Number.isFinite(place.km) ? '<span>&middot; ' + place.km.toFixed(1) + ' km</span>' : '') +
     (open ? '<span>·</span>' + open : '') + '</div><p class="fine">' +
     (place.price ? money(place.price) : place.district_guide ? 'Approximate town centre' :
       place.editorial_rank || place.osm_source ? 'Check prices locally' : 'Free / price varies') + '</p></div></a></article>';
 }
-function cards(places) {
+export function cards(places) {
   return '<div class="cards">' + places.map(card).join('') + '</div>';
 }
 function expansion() {
@@ -348,7 +379,7 @@ function expansion() {
 let nepalFilters = {};
 let nepalMapPlaces = false;
 let districtScenesRequest;
-function districtScenes() {
+export function districtScenes() {
   districtScenesRequest ??= fetch('/data/district-scenes.json').then(response => {
     if (!response.ok) throw new Error('District photos unavailable.');
     return response.json();
@@ -366,7 +397,7 @@ function sceneCredit(scene) {
     esc(scene.source) + '" target="_blank" rel="noopener">' + esc(scene.author) + '</a> &middot; <a href="' +
     esc(scene.licenseUrl) + '" target="_blank" rel="noopener">' + esc(scene.license) + '</a></span></div>' : '';
 }
-function districtBanner(scene,heading,description,actions) {
+export function districtBanner(scene,heading,description,actions) {
   return '<section class="hero district-hero district-banner">' + sceneImage(scene) + '<div class="hero-copy"><h1>' + esc(heading) +
     '</h1><p>' + esc(description) + '</p>' + actions + '</div>' + sceneCredit(scene) + '</section>';
 }
@@ -548,8 +579,8 @@ async function nepalPage(generation) {
       '</section>';
   }).join('');
   main.innerHTML = (target ? districtBanner(scenes[target.district],target.district,target.province,
-    '<div class="actions spacer"><a class="outline" href="#explore">Back to nearby</a></div>') :
-    '<div class="section-head"><div><h1>Explore Nepal</h1><p>77 districts across seven provinces.</p></div><a class="outline" href="#explore">Back to nearby</a></div>') +
+    '<div class="actions spacer"><a class="outline" href="#explore">Back to nearby</a><a class="outline" href="#mountains">Mountains &amp; Treks</a></div>') :
+    '<div class="section-head"><div><h1>Explore Nepal</h1><p>77 districts across seven provinces.</p></div><div class="actions"><a class="outline" href="#explore">Back to nearby</a><a class="primary" href="#mountains">Mountains &amp; Treks</a></div></div>') +
     '<form class="form panel spacer"><div class="form-grid">' + input('Search destinations','q','search',q || '') +
     select('Province','province',[['','All provinces'],...state.session.provinces.map(name => [name,name])],province) +
     select('District','district',[['','All districts'],...visibleDistricts.map(area => [area.district,area.district])],district) +
@@ -663,7 +694,7 @@ async function discoveryPage(page, generation) {
       esc(directories[categoryDirectory].title) + ' in all 77 districts</a></div>' : '') +
     '<section aria-labelledby="top-title"><div class="section-head"><div><h2 id="top-title">' + esc(filterTitle) +
     '</h2><p>Within ' + state.radius + ' km · straight-line distance</p></div>' + (result.top.length < 5 ? expansion() : '') + '</div>' +
-    (page === 'map' ? '<div id="map-view"></div>' : result.top.length ? cards(result.top) : '<p class="empty">No nearby places match these filters.</p>') +
+    (page === 'map' ? '<div id="map-journey"></div>' : result.top.length ? cards(result.top) : '<p class="empty">No nearby places match these filters.</p>') +
     '</section><div class="filters"><button id="open-now" class="chip ' + (state.open ? 'on' : '') + '" aria-pressed="' + state.open + '">Open now</button>' +
     (state.query ? button('Clear search','clear-search','ghost') : '') +
     (state.radius !== state.session.radius ? button('Reset radius','reset-radius','ghost') : '') +
@@ -673,7 +704,7 @@ async function discoveryPage(page, generation) {
       (result.rest.length ? '<section class="spacer"><div class="section-head"><h2>More nearby</h2></div>' + cards(result.rest) + '</section>' : '') +
       (collection.length ? '<section class="spacer"><div class="section-head"><h2>' + esc(featured.name) + '</h2></div>' + cards(collection) + '</section>' : '') +
       (result.sponsored.length ? '<section class="spacer"><div class="section-head"><h2>Sponsored</h2></div>' + cards(result.sponsored) + '</section>' : ''));
-  if (page === 'map') mapView(main.querySelector('#map-view'),state.area,display,{radius:state.radius});
+  if (page === 'map') mapJourney(main.querySelector('#map-journey'),display.slice(0,80),() => generation === currentRender);
   const categoryBar = main.querySelector('.categories');
   const activeCategory = categoryBar.querySelector('[aria-pressed=true]');
   if (activeCategory) categoryBar.scrollLeft = Math.max(0,activeCategory.offsetLeft - categoryBar.offsetLeft - categoryBar.clientWidth / 3);
@@ -952,6 +983,7 @@ export async function render() {
     }
     else if (page === 'explore' || page === 'map') await discoveryPage(page,generation);
     else if (page === 'nepal') await nepalPage(generation);
+    else if (page === 'mountains') await mountainPage(id,() => generation === currentRender);
     else if (Object.hasOwn(directories,page)) await districtDirectory(page,id,generation,type);
     else if (page === 'place' && /^\d+$/.test(id)) await placePage(id,generation);
     else if (page === 'saved') await savedPage(generation);

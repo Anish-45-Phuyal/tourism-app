@@ -38,6 +38,16 @@ illustrative and the demo cards and ratings are labeled.
 
 ## Try the main journeys
 
+- **Map directions and Mountains & Treks:** Select a destination on the
+  nearby map to see straight-line distance, a rough travel-time estimate,
+  and directions in Google Maps. A configured router can draw the mapped
+  path and provide an estimated route time. **Mountains & Treks** has
+  district imagery, a searchable peak catalog, 27 NMA climbing-approach
+  references, and eight example trekking
+  itineraries. Choose a stage to find nearby lodges, cafés, groceries and
+  other mapped services. Dashed trekking lines connect approximate stages;
+  they are not GPS tracks or summit-navigation instructions.
+
 - **Essentials:** Browse groceries, marts, pharmacies and everyday shops by
   district, or select **All Bhat-Bhateni branches** for the official store
   directory. Branch cards link to the outlet’s own page and map search.

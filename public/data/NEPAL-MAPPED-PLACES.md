@@ -93,3 +93,12 @@ guessing coordinates.
 `essentials-local.json` lists one additional shop in each of six districts
 not covered by the selected OpenStreetMap shop layers. Each entry links to
 its source. These are address-based listings rather than verified pins.
+
+## Mountains
+
+`nepal-peaks.json` contains named peaks from the natural point layer of
+the same OpenStreetMap extract (ODbL). The map omits near-duplicate pins for
+the featured peaks. Names and coordinates are orientation aids, not a
+list of permitted expeditions or instructions for climbing. The mountain
+workspace links to the Department of Tourism and Nepal Mountaineering
+Association for authoritative permit and peak information.

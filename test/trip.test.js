@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { buildSuggestion, estimateLegs, planLegs, tripTypes, visitMinutes } from '../public/trip-model.js';
-import { routedLegs } from '../trip-routing.js';
+import { routedJourney, routedLegs } from '../trip-routing.js';
 
 test('suggestions use distinct categories and omit guides and demo entries', () => {
   const places = [
@@ -39,7 +39,8 @@ test('preserves itinerary order, estimates by mode, and supports a return leg', 
 });
 
 test('mapped routing returns per-leg metrics and rejects missing or malformed routes', async t => {
-  let response = {code:'Ok',routes:[{legs:[{distance:1320,duration:360},{distance:800,duration:121}]}]};
+  let response = {code:'Ok',routes:[{legs:[{distance:1320,duration:360},{distance:800,duration:121}],
+    geometry:{coordinates:[[85,27],[85,27.001],[85.002,27.002]]}}]};
   let path;
   const server = createServer((req,res) => {
     path = req.url;
@@ -51,6 +52,8 @@ test('mapped routing returns per-leg metrics and rejects missing or malformed ro
   const points = [{lat:27,lon:85},{lat:27.001,lon:85},{lat:27.002,lon:85.002}];
   assert.deepEqual(await routedLegs(base,points),[{km:1.32,minutes:6},{km:0.8,minutes:2}]);
   assert.match(path,/\/route\/v1\/driving\/85\.000000,27\.000000;/);
+  assert.deepEqual((await routedJourney(base,points,true)).path,points);
+  assert.match(path,/geometries=geojson/);
   response = {code:'NoRoute'};
   assert.equal(await routedLegs(base,points),null);
 });
