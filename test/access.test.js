@@ -34,12 +34,12 @@ test('owner provisions place admin access without exposing user administration',
     closed.then(() => { throw new Error('Test server stopped before startup.'); })
   ]);
   const port = line.match(/port (\d+)/)[1];
-  async function request(path,status,body,cookie) {
+  async function request(path,status,body,cookie,method = body === undefined ? 'GET' : 'POST') {
     const headers = {};
     if (cookie) headers.Cookie = cookie;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const response = await fetch('http://127.0.0.1:' + port + '/api' + path,{
-      method:body === undefined ? 'GET' : 'POST',headers,body:JSON.stringify(body)
+      method,headers,body:JSON.stringify(body)
     });
     const result = await response.json();
     assert.equal(response.status,status,JSON.stringify(result));
@@ -49,6 +49,22 @@ test('owner provisions place admin access without exposing user administration',
   const traveler = (await request('/register',200,{name:'Staff',email,password,role:'admin'})).cookie;
   const account = (await request('/session',200,undefined,traveler)).result.user;
   assert.equal(account.role,'traveler');
+  await request('/profile',401);
+  await request('/profile',200,{ name:'Test Traveler',phone:'+977 9800000000',hometown:'Pokhara',
+    bio:'Likes lakes',favoriteCategory:'nature',role:'admin',email:'different@example.test' },traveler,'PUT');
+  await request('/profile/pan',400,{last4:'123456789'},traveler,'PUT');
+  await request('/profile/pan',200,{last4:'0024'},traveler,'PUT');
+  const profile = (await request('/profile',200,undefined,traveler)).result.details;
+  assert.equal(profile.panLast4,'0024');
+  assert.equal(profile.hometown,'Pokhara');
+  assert.equal(profile.email,email);
+  assert.equal(profile.role,'traveler');
+  const session = (await request('/session',200,undefined,traveler)).result.user;
+  assert.equal(session.name,'Test Traveler');
+  assert.equal(Object.hasOwn(session,'phone'),false);
+  assert.equal(Object.hasOwn(session,'panLast4'),false);
+  await request('/profile/pan',200,{last4:''},traveler,'PUT');
+  assert.equal((await request('/profile',200,undefined,traveler)).result.details.panLast4,'');
   const userPath = '/admin/users/' + account.id;
   const placePath = '/admin/listings/' + place + '/verification';
   const verify = {verified:true,reason:'Checked supporting records'};

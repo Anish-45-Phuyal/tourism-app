@@ -325,12 +325,40 @@ route('POST','/api/support', ctx => ({ id: enqueue('support', signed(ctx).id, nu
 route('GET','/api/profile', ctx => {
   const user = signed(ctx);
   return {
+    details:{ name:user.name,email:user.email,role:user.role,status:user.status,created:user.created,
+      verified_at:user.verified_at,phone:user.phone,hometown:user.hometown,bio:user.bio,
+      favoriteCategory:user.favorite_category,panLast4:user.pan_last4 },
+    savedCount:get('SELECT count(*) count FROM saved s JOIN places p ON p.id=s.place_id WHERE s.user_id=? AND p.state=\'published\'',user.id).count,
+    recentReviews:all(`SELECT r.stars,r.body,r.updated,p.id place_id,p.name FROM reviews r JOIN places p ON p.id=r.place_id
+      WHERE r.user_id=? AND r.state='visible' AND p.state='published' ORDER BY r.updated DESC,r.id DESC LIMIT 5`,user.id),
     notifications: all('SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 50', user.id),
     requests: all('SELECT * FROM queue WHERE user_id=? ORDER BY id DESC LIMIT 50', user.id),
     moderatedReviews: all("SELECT r.id,p.name,r.body FROM reviews r JOIN places p ON p.id=r.place_id WHERE r.user_id=? AND r.state='hidden'",user.id),
     bookings: all(`SELECT b.*,p.name,s.starts,pay.id payment_id FROM bookings b JOIN slots s ON s.id=b.slot_id
       JOIN places p ON p.id=s.place_id JOIN payments pay ON pay.booking_id=b.id WHERE b.user_id=? ORDER BY b.id DESC`, user.id)
   };
+});
+route('PUT','/api/profile', ctx => {
+  const user = signed(ctx);
+  const name = str(ctx.body.name,120);
+  const phone = str(ctx.body.phone,35);
+  const hometown = str(ctx.body.hometown,100);
+  const bio = str(ctx.body.bio,500);
+  const favorite = str(ctx.body.favoriteCategory,36);
+  if (!name) fail(400,'Enter your name.');
+  if (phone && (!/^\+?[0-9 ()-]+$/.test(phone) || !/^\d{7,15}$/.test(phone.replace(/\D/g,'')))) {
+    fail(400,'Enter a valid phone number.');
+  }
+  if (favorite && !activeCategories().some(([key]) => key === favorite)) fail(400,'Choose an available travel interest.');
+  run('UPDATE users SET name=?,phone=?,hometown=?,bio=?,favorite_category=? WHERE id=?',name,phone,hometown,bio,favorite,user.id);
+  return { ok:true };
+});
+route('PUT','/api/profile/pan', ctx => {
+  const user = signed(ctx);
+  const { last4 } = ctx.body;
+  if (typeof last4 !== 'string' || (last4 !== '' && !/^\d{4}$/.test(last4))) fail(400,'Enter the last four digits of your PAN.');
+  run('UPDATE users SET pan_last4=? WHERE id=?',last4,user.id);
+  return { ok:true };
 });
 route('GET','/api/business', ctx => {
   const user = signed(ctx);

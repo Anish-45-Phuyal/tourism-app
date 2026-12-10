@@ -224,6 +224,19 @@ details>summary{cursor:pointer;padding:8px 0;font-weight:750}
 .trip-suggested {display:grid;gap:6px;margin:0;padding-inline-start:1.4rem}
 .trip-stop-actions label {display:flex;align-items:center;gap:8px}
 .trip-stop-actions input {width:5rem;padding:8px;border:1px solid var(--line);border-radius:8px}
+.profile-banner {background:radial-gradient(ellipse at 90% 0%,#39745e,transparent 75%),#102f29}
+.profile-heading {display:flex;align-items:center;gap:clamp(12px,3vw,24px);min-width:0;overflow-wrap:anywhere}
+.profile-avatar {display:grid;place-items:center;flex:none;width:clamp(54px,10vw,84px);aspect-ratio:1;border-radius:24px;background:#eef3d8;color:var(--deep);font-size:clamp(1.15rem,3vw,1.8rem);font-weight:850}
+.profile-shortcuts,.profile-grid,.profile-details {display:grid;gap:12px}
+.profile-shortcuts {grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
+.profile-shortcuts a {display:grid;gap:5px;color:var(--forest)}
+.profile-shortcuts a:hover {background:var(--sage)}
+.profile-shortcuts span,.profile-details dt {color:var(--muted);font-size:.85rem}
+.profile-details {margin:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
+.profile-details div {border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
+.profile-details dd {margin:0;font-weight:650}
+.profile-bio {white-space:pre-wrap;overflow-wrap:anywhere}
+@media(min-width:800px){.profile-grid {grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}}
 html {scroll-padding-block:80px calc(70px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:no-preference) {
   .hero-copy,.page-banner {animation: rise-in 360ms ease-out both}

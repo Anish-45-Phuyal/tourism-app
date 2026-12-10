@@ -629,16 +629,42 @@ async function profilePage(generation) {
   if (!user) return guestPage('Your profile','Sign in to keep track of trips, reviews, and bookings.');
   const profile = await api('/profile');
   if (generation !== currentRender) return;
-  main.innerHTML = '<div class="stack"><section class="panel stack"><h1>' + esc(user.name) + '</h1><p class="muted">' + esc(user.email) +
-    ' &middot; ' + esc(roleLabel(user.role)) + (user.verified_at ? ' &middot; Verified account' : '') +
-    '</p><div class="actions">' + (state.session.business ? '<a class="primary" href="#business">Business Dashboard</a>' : button('Apply for business access','apply')) +
+  const details = profile.details;
+  const initials = details.name.trim().split(/\s+/u).slice(0,2).map(word => [...word][0]).join('').toLocaleUpperCase();
+  const rows = [['Email',details.email],['Phone',details.phone],['Hometown',details.hometown],
+    ['Account role',roleLabel(details.role)],['Account status',details.status === 'active' ? 'Active' : details.status],
+    ['Member since',date(details.created)],
+    ['Account verification',details.verified_at ? 'Verified' : 'Not verified'],
+    ['Travel interest',details.favoriteCategory ? category(details.favoriteCategory) : '']];
+  main.innerHTML = '<div class="stack profile-dashboard"><section class="page-banner profile-banner"><div class="profile-heading">' +
+    '<div class="profile-avatar" aria-hidden="true">' + esc(initials) + '</div><div><p>Your Roamly profile</p><h1>' +
+    esc(details.name) + '</h1></div></div><div class="actions">' + button('Edit profile','edit-profile') +
+    button('Sign out','logout') + '</div></section>' +
+    '<nav class="profile-shortcuts" aria-label="Travel shortcuts"><a class="panel" href="#saved">' + icon('saved') +
+    '<strong>Saved places</strong><span>' + profile.savedCount + ' saved</span></a><a class="panel" href="#trip">' + icon('trip') +
+    '<strong>Trip plan</strong><span>' + tripStops().length + ' stops on this device</span></a>' +
+    '<a class="panel" href="#nepal">' + icon('map') + '<strong>Explore Nepal</strong><span>Browse 77 districts</span></a></nav>' +
+    '<div class="profile-grid"><section class="panel stack"><h2>Account details</h2><dl class="profile-details">' +
+    rows.map(([label,value]) => '<div><dt>' + esc(label) + '</dt><dd>' + esc(value || 'Not added') + '</dd></div>').join('') +
+    '</dl><div><h3>About me</h3><p class="profile-bio">' + esc(details.bio || 'No bio yet.') + '</p></div>' +
+    (details.favoriteCategory ? '<div>' + button('Explore ' + category(details.favoriteCategory),'explore-interest') + '</div>' : '') +
+    '</section><div class="stack"><section class="panel stack"><h2>PAN reference</h2><p>' +
+    (details.panLast4 ? 'Ending in <strong>' + esc(details.panLast4) + '</strong>' : 'Not added') +
+    '</p><p class="fine">Optional. Only the last four digits are stored. This is private and does not verify your PAN.</p><div class="actions">' +
+    button(details.panLast4 ? 'Update PAN reference' : 'Add PAN reference','edit-pan') +
+    (details.panLast4 ? button('Remove PAN reference','remove-pan','ghost') : '') + '</div></section>' +
+    '<section class="panel stack"><h2>Help &amp; access</h2><div class="actions">' + (state.session.business ? '<a class="primary" href="#business">Business Dashboard</a>' : button('Apply for business access','apply')) +
     (commandRoles.includes(user.role) ? '<a class="primary" href="#admin">Command Center</a>' : '') +
-    button('Suggest a public place','suggest') + button('Contact support','support') + button('Sign out','logout','ghost') + '</div>' +
-    (state.session.help ? '<details><summary>Help</summary><p>' + esc(state.session.help) + '</p></details>' : '') + '</section>' +
+    button('Suggest a public place','suggest') + button('Contact support','support') + '</div>' +
+    (state.session.help ? '<details><summary>Help</summary><p>' + esc(state.session.help) + '</p></details>' : '') + '</section></div></div>' +
     '<section class="panel stack"><h2>Bookings</h2>' + (profile.bookings.length ? profile.bookings.map(item =>
       '<div class="dash-card"><strong>' + esc(item.name) + '</strong><p>' + esc(date(item.starts)) + ' · ' + money(item.amount) + ' · ' + esc(item.state) +
       '</p><div class="actions">' + (item.state === 'pending' ? '<a class="outline" href="#payment/' + item.payment_id + '">Continue payment</a>' : '') +
       (item.state === 'confirmed' ? button('Cancel booking','cancel-' + item.id) : '') + '</div></div>').join('') : '<p class="muted">You have no bookings.</p>') +
+    '</section><section class="panel stack"><h2>Recent reviews</h2>' +
+    (profile.recentReviews.length ? profile.recentReviews.map(review => '<div class="dash-card"><a class="text-link" href="#place/' +
+      review.place_id + '">' + esc(review.name) + '</a><p class="fine">' + review.stars + '/5 &middot; ' + esc(date(review.updated)) +
+      '</p><p>' + esc(review.body) + '</p></div>').join('') : '<p class="muted">You haven’t posted any public reviews yet.</p>') +
     '</section>' + (profile.moderatedReviews.length ? '<section class="panel stack"><h2>Moderated reviews</h2>' +
       profile.moderatedReviews.map(item => '<div class="dash-card"><strong>' + esc(item.name) + '</strong><p>' + esc(item.body) + '</p><div>' +
         button('Appeal review decision','appeal-' + item.id) + '</div></div>').join('') + '</section>' : '') +
@@ -647,6 +673,36 @@ async function profilePage(generation) {
       ...profile.notifications].map(item => '<div class="dash-card"><p>' + esc(item.message) + '</p><p class="fine">' + esc(date(item.created)) + '</p></div>').join('') +
     (!profile.notifications.length && !profile.requests.length ? '<p class="muted">No updates yet.</p>' : '') + '</section></div>';
   action(findAction(main,'logout'),async () => { await api('/logout',{}); await refreshSession(); go('welcome'); });
+  action(findAction(main,'edit-profile'),() => promptForm('Edit profile',
+    '<p class="fine">Your name also appears on reviews you post. The other details here are private.</p>' +
+    input('Name','name','text',details.name,'required maxlength="120" autocomplete="name"') +
+    input('Phone (optional)','phone','tel',details.phone,'maxlength="35" autocomplete="tel"') +
+    input('Hometown (optional)','hometown','text',details.hometown,'maxlength="100"') +
+    '<label>About me<textarea name="bio" maxlength="500">' + esc(details.bio) + '</textarea></label>' +
+    select('Travel interest','favoriteCategory',[['','No preference'],...state.session.categories.map(([key,label]) => [key,label])],details.favoriteCategory),
+    'Save profile',async values => {
+      await api('/profile',values,'PUT');
+      await refreshSession();
+      await render();
+      toast('Profile saved.');
+    }));
+  const savePan = async last4 => {
+    await api('/profile/pan',{last4},'PUT');
+    await render();
+    toast(last4 ? 'PAN reference saved.' : 'PAN reference removed.');
+  };
+  action(findAction(main,'edit-pan'),() => promptForm('PAN reference',
+    '<p>For your privacy, enter only the last four digits of your PAN.</p>' +
+    input('Last four PAN digits','last4','text','','required pattern="[0-9]{4}" maxlength="4" inputmode="numeric" autocomplete="off"'),
+    'Save PAN reference',values => savePan(values.last4)));
+  action(findAction(main,'remove-pan'),() => promptForm('Remove PAN reference',
+    '<p>This clears the saved PAN ending from your profile.</p>','Remove reference',() => savePan('')));
+  action(findAction(main,'explore-interest'),() => {
+    state.category = details.favoriteCategory;
+    state.query = '';
+    state.open = false;
+    go('explore');
+  });
   for (const item of profile.moderatedReviews) action(findAction(main,'appeal-' + item.id),() =>
     promptForm('Appeal the review decision',reasonField(),'Send appeal',async data => {
       await api('/reviews/' + item.id + '/appeal',data);

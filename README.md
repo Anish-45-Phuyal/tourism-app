@@ -38,6 +38,12 @@ illustrative and the demo cards and ratings are labeled.
 
 ## Try the main journeys
 
+- **Profile:** After sign-in, edit your display name, phone, hometown, bio and
+  travel interest. View your account status, bookings, reviews and requests,
+  or jump to your saved places and itinerary. The optional PAN reference
+  stores only the last four digits; it is private to your account, can be
+  removed, and does not verify your PAN.
+
 - **Traveler and Place Admin sign-in:** Public registration creates traveler
   accounts only. To delegate moderation, ask the person to create their own
   account. As Super Admin, open **Command Center → Users & access → Change
