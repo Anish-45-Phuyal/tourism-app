@@ -378,13 +378,17 @@ const directories = {
   cafes:{ category:'cafe',title:'Cafés & Bakeries',description:'Find coffee shops, cafés and bakeries by district.',
     search:'Find a café or bakery',terms:'cafés and bakeries',plural:'cafés and bakeries',suggest:'Suggest a café or bakery' },
   food:{ category:'food',title:'Food & Dining',description:'Find restaurants, local eateries and hotels listed as places to eat.',
-    search:'Find a place to eat',terms:'restaurants and dining hotels',plural:'dining places',suggest:'Suggest a place to eat' }
+    search:'Find a place to eat',terms:'restaurants and dining hotels',plural:'dining places',suggest:'Suggest a place to eat' },
+  essentials:{ category:'essentials',title:'Essentials',description:'Find Bhat-Bhateni branches, marts, groceries, pharmacies and everyday shops.',
+    search:'Find an essential shop',terms:'supermarkets, marts and grocery shops',plural:'essential shops',suggest:'Suggest an essential shop' }
 };
 const directoryLink = (path,district,type) => '#' + path + (district || type ? '/' + encodeURIComponent(district || 'all') : '') +
   (type ? '/' + type : '');
 const directoryPath = category => Object.keys(directories).find(path => directories[path].category === category);
 const stayTypes = [['lodge','Lodges'],['resort','Resorts'],['hotel','Hotels'],['guest','Guesthouses & homestays'],['other','Other stays']];
 const foodTypes = [['hotel','Hotels listed for dining'],['eatery','Restaurants & other eateries']];
+const essentialsTypes = [['bhat','Bhat-Bhateni'],['mart','Supermarkets & marts'],['grocery','Groceries & fresh food'],
+  ['pharmacy','Pharmacies'],['other','Other everyday shops']];
 const hotelName = name => /\bhotels?\b|होटल|होटेल/iu.test(name);
 function stayType(place) {
   if (/\bresorts?\b|रिसोर्ट|रिजोर्ट/iu.test(place.name) || /^(?:A|Mapped as) resort\b/i.test(place.description)) return 'resort';
@@ -395,19 +399,51 @@ function stayType(place) {
   return 'other';
 }
 const foodType = place => hotelName(place.name) ? 'hotel' : 'eatery';
+function essentialsType(place) {
+  if (place.officialBranch) return 'bhat';
+  if (place.addressOnly) return place.type;
+  if (/^Mapped as (pharmacy|chemist)\b|pharmacy|medical hall|औषधि/iu.test(place.description + ' ' + place.name)) return 'pharmacy';
+  if (/^Mapped as supermarket\b|\b(?:super ?market|mart)\b|सुपरमार्केट|मार्ट/iu.test(place.description + ' ' + place.name)) return 'mart';
+  if (/^Mapped as (convenience|general|greengrocer|butcher|beverages)\b|\b(?:grocery|groceries|kirana)\b|किराना/iu.test(place.description + ' ' + place.name)) return 'grocery';
+  return 'other';
+}
+function directoryCard(place) {
+  if (!place.officialBranch && !place.addressOnly) return card(place);
+  const map = place.maps || 'https://www.google.com/maps/search/?' +
+    new URLSearchParams({api:'1',query:[place.name,place.address,place.district,'Nepal'].join(', ')});
+  return '<article class="card branch-card"><div class="card-content"><p class="fine">' +
+    (place.officialBranch ? 'Bhat-Bhateni store directory' : 'Address listing') + '</p><h3>' +
+    esc(place.name) + '</h3><p>' + esc(place.address) + '</p><div class="actions spacer"><a class="outline" href="' +
+    esc(map) + '" target="_blank" rel="noopener">Find on Google Maps</a><a class="text-link" href="' +
+    esc(place.source) + '" target="_blank" rel="noopener">' + (place.officialBranch ? 'Official branch page' : 'Listing source') +
+    '</a></div></div></article>';
+}
 async function districtDirectory(path,districtId,generation,initialType) {
   const config = directories[path];
   const isStay = path === 'stays';
   const isFood = path === 'food';
-  const types = isStay ? stayTypes : isFood ? foodTypes : null;
-  const classify = isStay ? stayType : foodType;
+  const isEssentials = path === 'essentials';
+  const types = isStay ? stayTypes : isFood ? foodTypes : isEssentials ? essentialsTypes : null;
+  const classify = isStay ? stayType : isEssentials ? essentialsType : foodType;
   const selectedType = types?.some(([key]) => key === initialType) ? initialType : '';
   const districts = [...state.session.districts].sort((a,b) => a.district.localeCompare(b.district));
   const selected = districts.find(area => encodeURIComponent(area.district) === districtId);
-  const [places,scenes] = await Promise.all([
-    api('/nepal?category=' + config.category), selected ? districtScenes() : {}
+  async function loadEssentials(file) {
+    if (!isEssentials) return [];
+    const response = await fetch('/data/' + file);
+    if (!response.ok) throw new Error('Essential shop listings are unavailable.');
+    return response.json();
+  }
+  const [places,scenes,branches,localShops] = await Promise.all([
+    api('/nepal?category=' + config.category), selected ? districtScenes() : {},
+    loadEssentials('bhat-bhateni-branches.json'),loadEssentials('essentials-local.json')
   ]);
-  const entries = places.filter(place => !place.demo && !place.district_guide);
+  const entries = [
+    ...branches.map(place => ({...place,officialBranch:true,city:place.address})),
+    ...localShops.map(place => ({...place,addressOnly:true,city:place.address})),
+    ...places.filter(place => !place.demo && !place.district_guide &&
+      (!isEssentials || !/^(?:bhat[\s-]*bhateni|भाट[\s-]*भटेनी)(?:\s|$)/iu.test(place.name)))
+  ];
   if (generation !== currentRender) return;
   const byDistrict = Map.groupBy(entries,place => place.district);
   const venues = selected ? byDistrict.get(selected.district) || [] : entries;
@@ -416,6 +452,7 @@ async function districtDirectory(path,districtId,generation,initialType) {
     selected.district + ' · ' + selected.province : config.description,
     '<div class="actions spacer"><a class="outline" href="#explore">Nearby places</a>' +
     (isFood ? '<a class="outline" href="' + directoryLink('stays',selected?.district,'hotel') + '">Hotels for overnight stays</a>' : '') +
+    (isEssentials ? '<a class="outline" href="' + directoryLink('essentials',undefined,'bhat') + '">All Bhat-Bhateni branches</a>' : '') +
     button(state.position ? 'Refresh my location' : 'Use my location for distances','night-location') + '</div>') +
     '<div class="nightlife-layout spacer"><section class="panel stack"><h2>District directory</h2>' +
     '<p class="fine">' + districts.length + ' districts &middot; ' + districts.filter(area => byDistrict.has(area.district)).length +
@@ -425,9 +462,9 @@ async function districtDirectory(path,districtId,generation,initialType) {
     '<section class="stack" aria-labelledby="night-title"><div class="section-head"><div><h2 id="night-title">' +
     esc(selected?.district || 'All listed venues') + '</h2><p>' + (selected ? esc(selected.province) + ' &middot; ' : '') +
     venues.length.toLocaleString('en-NP') + (venues.length === 1 ? ' listing' : ' listings') + (state.position ? ' &middot; Straight-line distances' : '') +
-    '</p></div></div>' + (venues.length ?
+    '</p></div></div>' + (isEssentials ? '<p class="fine">Bhat-Bhateni listings link to the <a class="text-link" href="https://www.bbsm.com.np/stores" target="_blank" rel="noopener">official store directory</a>. Upcoming branches are not counted.</p>' : '') + (venues.length ?
       '<div class="form form-grid"><label>' + esc(config.search) + '<input id="night-venue-search" type="search" placeholder="Name, town or district"></label>' +
-      (types ? select(isStay ? 'Stay type' : 'Dining type','directory-type',[['',isStay ? 'All stays' : 'All dining places'],...types.map(([key,label]) =>
+      (types ? select(isStay ? 'Stay type' : isEssentials ? 'Shop type' : 'Dining type','directory-type',[['',isStay ? 'All stays' : isEssentials ? 'All essential shops' : 'All dining places'],...types.map(([key,label]) =>
         [key,label + ' (' + (typeCounts.get(key)?.length ?? 0) + ')'])],selectedType) : '') + '</div>' +
       '<p id="directory-result-count" class="fine" role="status"></p><div id="night-venues"></div><div>' + button('Show more','more-venues') + '</div>' :
       '<p class="empty">No ' + esc(config.plural) + ' are listed here yet.</p><div><a class="outline" href="https://www.google.com/maps/search/?' +
@@ -447,7 +484,7 @@ async function districtDirectory(path,districtId,generation,initialType) {
     directory.innerHTML = '<a href="' + directoryLink(path,undefined,activeType) + '"' + (!selected ? ' aria-current="page"' : '') + '>All districts</a>' +
       matches.map(area => '<a href="' + directoryLink(path,area.district,activeType) + '"' +
         (area === selected ? ' aria-current="page"' : '') + '>' + esc(area.district) +
-        '<span>' + (byDistrict.get(area.district)?.length ?? 0) + '</span></a>').join('') +
+        '<span>' + ((byDistrict.get(area.district) || []).filter(place => !activeType || classify(place) === activeType).length) + '</span></a>').join('') +
       (matches.length ? '' : '<p class="fine">No districts match.</p>');
   }
   districtSearch.oninput = drawDistricts;
@@ -463,7 +500,7 @@ async function districtDirectory(path,districtId,generation,initialType) {
     let matches = [];
     function showMore() {
       const next = matches.slice(shown,shown + pageSize);
-      results.querySelector('.cards').insertAdjacentHTML('beforeend',next.map(card).join(''));
+      results.querySelector('.cards').insertAdjacentHTML('beforeend',next.map(directoryCard).join(''));
       shown += next.length;
       count.textContent = shown.toLocaleString('en-NP') + ' of ' + matches.length.toLocaleString('en-NP') + ' matching listings';
       more.hidden = shown >= matches.length;

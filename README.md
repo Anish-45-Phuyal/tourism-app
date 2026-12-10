@@ -38,6 +38,12 @@ illustrative and the demo cards and ratings are labeled.
 
 ## Try the main journeys
 
+- **Essentials:** Browse groceries, marts, pharmacies and everyday shops by
+  district, or select **All Bhat-Bhateni branches** for the official store
+  directory. Branch cards link to the outlet’s own page and map search.
+  The catalog does not assume a store exists in every district or include
+  announced stores before they are listed as open.
+
 - **Food & Dining:** Open the Food category and its national directory to
   search eateries across the 77 districts and filter to hotels listed for
   dining. **Hotels for overnight stays** opens the accommodation directory,

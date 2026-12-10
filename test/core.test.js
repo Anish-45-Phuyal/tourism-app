@@ -159,6 +159,15 @@ test('every district is present on the map and has its own discoverable guide', 
     const place = food.find(place => place.name === name);
     assert.equal(districtAt(place.lat,place.lon)?.district,place.district);
   }
+  const branches = JSON.parse(readFileSync(new URL('../public/data/bhat-bhateni-branches.json',import.meta.url),'utf8'));
+  const shops = JSON.parse(readFileSync(new URL('../public/data/essentials-local.json',import.meta.url),'utf8'));
+  const essentials = nationwidePlaces(places,{category:'essentials'}).filter(place => !place.demo);
+  assert.ok(essentials.length > 8500);
+  assert.equal(new Set([...essentials,...branches,...shops].map(place => place.district)).size,77);
+  assert.equal(branches.length,27);
+  assert.equal(new Set(branches.map(place => place.source)).size,27);
+  assert.ok(branches.every(place => place.address && new URL(place.source).hostname === 'www.bbsm.com.np' &&
+    new URL(place.maps).hostname === 'www.google.com'));
 });
 
 test('GPS distance stays separate from the requested route', () => {

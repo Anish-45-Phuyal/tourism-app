@@ -74,3 +74,22 @@ in Rolpa, [The Rato Ghar and Restaurant](https://www.nearif.com/business/the-rat
 in Jajarkot, [Api Guest House](https://www.top-rated.online/cities/Gothalapani/place/p/1491862/Api%2BGuest%2BHouse,%2BBaitadi)
 in Baitadi, and [Bamboo Cottage](https://nepal.worldplaces.me/view-place/82811188-bamboo-cottage-martadi-bajura.html)
 in Bajura. No ratings, prices or opening hours were copied from the sources.
+
+## Essentials
+
+The `essentials/` files use the same OpenStreetMap snapshot, ODbL
+license, and row format. The import includes named supermarkets, groceries,
+convenience shops, greengrocers, butchers, pharmacies and chemists, plus
+mapped hardware, mobile phone, stationery, beverage, and laundry businesses.
+Mapped entries do not have verified opening hours, stock, or prices.
+
+The separate `bhat-bhateni-branches.json` file contains branch names, addresses,
+map links, and public branch-page URLs from the retailer’s [official stores
+directory](https://www.bbsm.com.np/stores), checked 2026-12-10. It records
+the 27 branches listed as open; the three announced branches are not
+treated as open. The branch cards use the retailer’s map links rather than
+guessing coordinates.
+
+`essentials-local.json` lists one additional shop in each of six districts
+not covered by the selected OpenStreetMap shop layers. Each entry links to
+its source. These are address-based listings rather than verified pins.
