@@ -49,3 +49,28 @@ Roamly counts its published listings rather than estimating the number of
 operating properties. The official [Nepal Tourism Statistics 2025](https://tourism.gov.np/content/711/nepal-tourism-statistics-2025/)
 and [National Hotel and Restaurant Survey](https://microdata.nsonepal.gov.np/index.php/catalog/150)
 use different scopes; neither is a live directory of individual properties.
+
+## Food & Dining
+
+The files under `food/` use the same snapshot, ODbL license and row format.
+They extend the map catalog with named restaurants, fast-food outlets and
+food courts, including hotels when mapped as eateries. Obvious placeholders,
+nearby duplicate names and duplicate source records were not added.
+Gothe Bazar's mapped guesthouse names a restaurant; the Myanglung and Salyan
+properties linked above also list restaurant service. A hotel listed only
+for accommodation does not count as a dining venue.
+
+Additional dining listings were sourced from [Anita Hotel](https://anitahotel.com.np/en/FAQs)
+in Khotang, [Hotel Kusum Palace](https://kusumpalace.com/) and its
+[published location code](https://restaurantguru.com/Hotel-Kusum-Palace-Malangawa)
+in Sarlahi, and [Debu Hotel and Restaurant](https://searchnepal.biz/listing/gokuleshwor/restaurant/debu-hotel-and-restaurant/)
+in Darchula.
+Mountain View Lodge & Restaurant in Okhaldhunga is named in the mapped
+accommodation catalog. The [Kathmandu Post reports dining service](https://kathmandupost.com/sudurpaschim-province/2026/10/19/dashain-homecomings-bring-a-new-wave-of-visitors-to-ramaroshan)
+at Ramaroshan Adventure & Camping Resort in Achham.
+Four more location gaps were filled with public listings: [Gorkha Unique
+Restaurant & Bar](https://evendo.com/locations/nepal/rapti-zone/attraction/gothmare-khumel-rolpa/best-restaurants)
+in Rolpa, [The Rato Ghar and Restaurant](https://www.nearif.com/business/the-rato-ghar-and-resturant-jajarkot)
+in Jajarkot, [Api Guest House](https://www.top-rated.online/cities/Gothalapani/place/p/1491862/Api%2BGuest%2BHouse,%2BBaitadi)
+in Baitadi, and [Bamboo Cottage](https://nepal.worldplaces.me/view-place/82811188-bamboo-cottage-martadi-bajura.html)
+in Bajura. No ratings, prices or opening hours were copied from the sources.

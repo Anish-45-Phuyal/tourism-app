@@ -38,6 +38,11 @@ illustrative and the demo cards and ratings are labeled.
 
 ## Try the main journeys
 
+- **Food & Dining:** Open the Food category and its national directory to
+  search eateries across the 77 districts and filter to hotels listed for
+  dining. **Hotels for overnight stays** opens the accommodation directory,
+  keeping lodging listings separate from venues known for food.
+
 - **Cafés & Bakeries:** Open the Cafés category and its national directory to
   search by name or browse the catalog by district. Browse all 77 districts,
   including districts with no mapped listings yet. Signed-in travelers can

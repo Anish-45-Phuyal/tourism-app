@@ -152,6 +152,13 @@ test('every district is present on the map and has its own discoverable guide', 
     const stay = stays.find(place => place.district === district && !place.osm_source);
     assert.equal(districtAt(stay.lat,stay.lon)?.district,district);
   }
+  const food = nationwidePlaces(places,{category:'food'}).filter(place => !place.demo);
+  assert.ok(food.length > 6000);
+  assert.equal(new Set(food.map(place => place.district)).size,77);
+  for (const name of ['Anita Hotel','Hotel Kusum Palace','Debu Hotel and Restaurant','The Rato Ghar and Restaurant','Bamboo Cottage']) {
+    const place = food.find(place => place.name === name);
+    assert.equal(districtAt(place.lat,place.lon)?.district,place.district);
+  }
 });
 
 test('GPS distance stays separate from the requested route', () => {

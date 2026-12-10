@@ -376,22 +376,32 @@ const directories = {
   stays:{ category:'stay',title:'Stays',description:'Find lodges, resorts, hotels and other places to stay by district.',
     search:'Find a stay',terms:'lodges, resorts and hotels',plural:'stays',suggest:'Suggest a stay' },
   cafes:{ category:'cafe',title:'Cafés & Bakeries',description:'Find coffee shops, cafés and bakeries by district.',
-    search:'Find a café or bakery',terms:'cafés and bakeries',plural:'cafés and bakeries',suggest:'Suggest a café or bakery' }
+    search:'Find a café or bakery',terms:'cafés and bakeries',plural:'cafés and bakeries',suggest:'Suggest a café or bakery' },
+  food:{ category:'food',title:'Food & Dining',description:'Find restaurants, local eateries and hotels listed as places to eat.',
+    search:'Find a place to eat',terms:'restaurants and dining hotels',plural:'dining places',suggest:'Suggest a place to eat' }
 };
-const directoryLink = (path,district) => '#' + path + (district ? '/' + encodeURIComponent(district) : '');
+const directoryLink = (path,district,type) => '#' + path + (district || type ? '/' + encodeURIComponent(district || 'all') : '') +
+  (type ? '/' + type : '');
 const directoryPath = category => Object.keys(directories).find(path => directories[path].category === category);
 const stayTypes = [['lodge','Lodges'],['resort','Resorts'],['hotel','Hotels'],['guest','Guesthouses & homestays'],['other','Other stays']];
+const foodTypes = [['hotel','Hotels listed for dining'],['eatery','Restaurants & other eateries']];
+const hotelName = name => /\bhotels?\b|होटल|होटेल/iu.test(name);
 function stayType(place) {
   if (/\bresorts?\b|रिसोर्ट|रिजोर्ट/iu.test(place.name) || /^(?:A|Mapped as) resort\b/i.test(place.description)) return 'resort';
   if (/\blodges?\b|लज/iu.test(place.name)) return 'lodge';
   if (/\b(guest\s*house|home\s*stay)s?\b|होमस्टे|गेस्ट हाउस/iu.test(place.name) ||
       /^Mapped as guest[ _]?house in OpenStreetMap/i.test(place.description)) return 'guest';
-  if (/\bhotels?\b|होटल/iu.test(place.name) || place.description === 'Mapped as hotel in OpenStreetMap.') return 'hotel';
+  if (hotelName(place.name) || place.description === 'Mapped as hotel in OpenStreetMap.') return 'hotel';
   return 'other';
 }
-async function districtDirectory(path,districtId,generation) {
+const foodType = place => hotelName(place.name) ? 'hotel' : 'eatery';
+async function districtDirectory(path,districtId,generation,initialType) {
   const config = directories[path];
   const isStay = path === 'stays';
+  const isFood = path === 'food';
+  const types = isStay ? stayTypes : isFood ? foodTypes : null;
+  const classify = isStay ? stayType : foodType;
+  const selectedType = types?.some(([key]) => key === initialType) ? initialType : '';
   const districts = [...state.session.districts].sort((a,b) => a.district.localeCompare(b.district));
   const selected = districts.find(area => encodeURIComponent(area.district) === districtId);
   const [places,scenes] = await Promise.all([
@@ -401,10 +411,11 @@ async function districtDirectory(path,districtId,generation) {
   if (generation !== currentRender) return;
   const byDistrict = Map.groupBy(entries,place => place.district);
   const venues = selected ? byDistrict.get(selected.district) || [] : entries;
-  const typeCounts = isStay ? Map.groupBy(venues,stayType) : null;
+  const typeCounts = types ? Map.groupBy(venues,classify) : null;
   main.innerHTML = districtBanner(scenes[selected?.district],config.title,selected ?
     selected.district + ' · ' + selected.province : config.description,
     '<div class="actions spacer"><a class="outline" href="#explore">Nearby places</a>' +
+    (isFood ? '<a class="outline" href="' + directoryLink('stays',selected?.district,'hotel') + '">Hotels for overnight stays</a>' : '') +
     button(state.position ? 'Refresh my location' : 'Use my location for distances','night-location') + '</div>') +
     '<div class="nightlife-layout spacer"><section class="panel stack"><h2>District directory</h2>' +
     '<p class="fine">' + districts.length + ' districts &middot; ' + districts.filter(area => byDistrict.has(area.district)).length +
@@ -416,8 +427,8 @@ async function districtDirectory(path,districtId,generation) {
     venues.length.toLocaleString('en-NP') + (venues.length === 1 ? ' listing' : ' listings') + (state.position ? ' &middot; Straight-line distances' : '') +
     '</p></div></div>' + (venues.length ?
       '<div class="form form-grid"><label>' + esc(config.search) + '<input id="night-venue-search" type="search" placeholder="Name, town or district"></label>' +
-      (isStay ? select('Stay type','stay-type',[['','All stays'],...stayTypes.map(([key,label]) =>
-        [key,label + ' (' + (typeCounts.get(key)?.length ?? 0) + ')'])]) : '') + '</div>' +
+      (types ? select(isStay ? 'Stay type' : 'Dining type','directory-type',[['',isStay ? 'All stays' : 'All dining places'],...types.map(([key,label]) =>
+        [key,label + ' (' + (typeCounts.get(key)?.length ?? 0) + ')'])],selectedType) : '') + '</div>' +
       '<p id="directory-result-count" class="fine" role="status"></p><div id="night-venues"></div><div>' + button('Show more','more-venues') + '</div>' :
       '<p class="empty">No ' + esc(config.plural) + ' are listed here yet.</p><div><a class="outline" href="https://www.google.com/maps/search/?' +
       esc(new URLSearchParams({api:'1',query:config.terms + ' in ' + (selected ? selected.district + ', ' : '') + 'Nepal'}).toString()) +
@@ -432,8 +443,9 @@ async function districtDirectory(path,districtId,generation) {
     const query = districtSearch.value.trim().toLowerCase();
     const matches = districts.filter(area => [area.district,area.province,area.name,area.aliases]
       .some(value => value?.toLowerCase().includes(query)));
-    directory.innerHTML = '<a href="' + directoryLink(path) + '"' + (!selected ? ' aria-current="page"' : '') + '>All districts</a>' +
-      matches.map(area => '<a href="' + directoryLink(path,area.district) + '"' +
+    const activeType = main.querySelector('[name="directory-type"]')?.value ?? selectedType;
+    directory.innerHTML = '<a href="' + directoryLink(path,undefined,activeType) + '"' + (!selected ? ' aria-current="page"' : '') + '>All districts</a>' +
+      matches.map(area => '<a href="' + directoryLink(path,area.district,activeType) + '"' +
         (area === selected ? ' aria-current="page"' : '') + '>' + esc(area.district) +
         '<span>' + (byDistrict.get(area.district)?.length ?? 0) + '</span></a>').join('') +
       (matches.length ? '' : '<p class="fine">No districts match.</p>');
@@ -443,7 +455,7 @@ async function districtDirectory(path,districtId,generation) {
   const venueSearch = main.querySelector('#night-venue-search');
   if (venueSearch) {
     const results = main.querySelector('#night-venues');
-    const type = main.querySelector('[name="stay-type"]');
+    const type = main.querySelector('[name="directory-type"]');
     const more = findAction(main,'more-venues');
     const count = main.querySelector('#directory-result-count');
     const pageSize = 36;
@@ -458,7 +470,7 @@ async function districtDirectory(path,districtId,generation) {
     }
     function drawVenues() {
       const query = venueSearch.value.trim().toLowerCase();
-      matches = venues.filter(place => (!type?.value || stayType(place) === type.value) &&
+      matches = venues.filter(place => (!type?.value || classify(place) === type.value) &&
         [place.name,place.city,place.district].some(value => value.toLowerCase().includes(query)));
       results.innerHTML = matches.length ? '<div class="cards"></div>' : '<p class="empty">No listings match these filters.</p>';
       shown = 0;
@@ -467,7 +479,7 @@ async function districtDirectory(path,districtId,generation) {
       if (matches.length) showMore();
     }
     venueSearch.oninput = drawVenues;
-    if (type) type.onchange = drawVenues;
+    if (type) type.onchange = () => { drawVenues(); drawDistricts(); };
     action(more,showMore);
     drawVenues();
   }
@@ -894,7 +906,7 @@ async function paymentPage(id,generation) {
 }
 export async function render() {
   const generation = ++currentRender;
-  const [page,id] = (location.hash.slice(1) || (state.session.user ? 'explore' : 'welcome')).split('/');
+  const [page,id,type] = (location.hash.slice(1) || (state.session.user ? 'explore' : 'welcome')).split('/');
   nav(page);
   try {
     if (page === 'welcome') {
@@ -903,7 +915,7 @@ export async function render() {
     }
     else if (page === 'explore' || page === 'map') await discoveryPage(page,generation);
     else if (page === 'nepal') await nepalPage(generation);
-    else if (Object.hasOwn(directories,page)) await districtDirectory(page,id,generation);
+    else if (Object.hasOwn(directories,page)) await districtDirectory(page,id,generation,type);
     else if (page === 'place' && /^\d+$/.test(id)) await placePage(id,generation);
     else if (page === 'saved') await savedPage(generation);
     else if (page === 'trip') await tripPage(() => generation === currentRender);
