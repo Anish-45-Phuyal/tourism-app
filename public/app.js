@@ -119,7 +119,7 @@ export async function refreshSession() {
 }
 function nav(page) {
   const tabs = [['explore','Explore'],['map','Map'],['saved','Saved'],['trip','Trip plan'],state.session.user ? ['profile','Profile'] : ['welcome','Sign in']];
-  const active = page === 'nepal' ? 'map' : page === 'place' ? 'explore' : page;
+  const active = page === 'nepal' ? 'map' : ['place','nightlife'].includes(page) ? 'explore' : page;
   const links = tabs.map(([key,label]) => '<a class="nav-link ' + (key === active ? 'active" aria-current="page' : '') + '" href="#' + key + '">' +
     icon(key === 'welcome' ? 'profile' : key) + esc(label) + '</a>').join('');
   document.querySelector('#desktop-nav').innerHTML = links;
@@ -347,6 +347,63 @@ function expansion() {
 }
 let nepalFilters = {};
 let nepalMapPlaces = false;
+const nightlifeLink = district => '#nightlife' + (district ? '/' + encodeURIComponent(district) : '');
+async function nightlifePage(districtId,generation) {
+  const districts = [...state.session.districts].sort((a,b) => a.district.localeCompare(b.district));
+  const selected = districts.find(area => encodeURIComponent(area.district) === districtId);
+  const entries = (await api('/nepal?category=night')).filter(place => !place.demo && !place.district_guide);
+  if (generation !== currentRender) return;
+  const byDistrict = Map.groupBy(entries,place => place.district);
+  const venues = selected ? byDistrict.get(selected.district) || [] : entries;
+  main.innerHTML = '<section class="page-banner"><h1>Clubs &amp; Pubs</h1><p>Browse clubs, pubs, bars and other nightlife listings across Nepal.</p>' +
+    '<div class="actions"><a class="outline" href="#explore">Nearby places</a>' +
+    button(state.position ? 'Refresh my location' : 'Use my location for distances','night-location') + '</div></section>' +
+    '<div class="nightlife-layout spacer"><section class="panel stack"><h2>District directory</h2>' +
+    '<p class="fine">77 districts &middot; ' + districts.filter(area => byDistrict.has(area.district)).length + ' with listed venues</p>' +
+    '<label for="night-district-search">Find a district</label><input id="night-district-search" class="standalone-input" type="search" placeholder="District or province">' +
+    '<div id="night-district-list" class="night-district-list"></div></section>' +
+    '<section class="stack" aria-labelledby="night-title"><div class="section-head"><div><h2 id="night-title">' +
+    esc(selected?.district || 'All listed venues') + '</h2><p>' + (selected ? esc(selected.province) + ' &middot; ' : '') +
+    venues.length + (venues.length === 1 ? ' listing' : ' listings') + (state.position ? ' &middot; Straight-line distances' : '') +
+    '</p></div></div>' + (venues.length ?
+      '<label for="night-venue-search">Find a venue</label><input id="night-venue-search" class="standalone-input" type="search" placeholder="Venue name, town or district">' +
+      '<div id="night-venues"></div>' :
+      '<p class="empty">No clubs or pubs are listed here yet.</p><div><a class="outline" href="https://www.google.com/maps/search/?' +
+      esc(new URLSearchParams({api:'1',query:'clubs and pubs in ' + (selected ? selected.district + ', ' : '') + 'Nepal'}).toString()) +
+      '" target="_blank" rel="noopener">Search nearby venues in Google Maps</a></div>') +
+    '<div>' + button('Suggest a club or pub','suggest-nightlife') + '</div>' +
+    '<p class="fine">Confirm hours with the venue before going. Map listings: <a class="text-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>.</p></section></div>';
+  const districtSearch = main.querySelector('#night-district-search');
+  const directory = main.querySelector('#night-district-list');
+  function drawDistricts() {
+    const query = districtSearch.value.trim().toLowerCase();
+    const matches = districts.filter(area => [area.district,area.province,area.name,area.aliases]
+      .some(value => value?.toLowerCase().includes(query)));
+    directory.innerHTML = '<a href="#nightlife"' + (!selected ? ' aria-current="page"' : '') + '>All districts</a>' +
+      matches.map(area => '<a href="' + nightlifeLink(area.district) + '"' +
+        (area === selected ? ' aria-current="page"' : '') + '>' + esc(area.district) +
+        '<span>' + (byDistrict.get(area.district)?.length ?? 0) + '</span></a>').join('') +
+      (matches.length ? '' : '<p class="fine">No districts match.</p>');
+  }
+  districtSearch.oninput = drawDistricts;
+  drawDistricts();
+  const venueSearch = main.querySelector('#night-venue-search');
+  if (venueSearch) {
+    const results = main.querySelector('#night-venues');
+    function drawVenues() {
+      const query = venueSearch.value.trim().toLowerCase();
+      const matches = venues.filter(place => [place.name,place.city,place.district].some(value => value.toLowerCase().includes(query)));
+      results.innerHTML = matches.length ? cards(matches) : '<p class="empty">No venues match that search.</p>';
+    }
+    venueSearch.oninput = drawVenues;
+    drawVenues();
+  }
+  action(findAction(main,'night-location'),() => locate(false,false));
+  action(findAction(main,'suggest-nightlife'),() => {
+    const suggest = () => suggestPlace(selected || state.area,true);
+    if (needUser(suggest)) suggest();
+  });
+}
 async function nepalPage(generation) {
   const districts = state.session.districts;
   const { province, district, category: chosenCategory, q } = nepalFilters;
@@ -389,7 +446,8 @@ async function nepalPage(generation) {
     '<div class="section-head spacer"><div><h2>Top places by category</h2><p role="status">' +
     picks.length + (picks.length === 1 ? ' listed place' : ' listed places') +
     ' · Editorial picks and mapped places' + (state.position ? ' · Distances are straight-line' : '') +
-    '</p></div>' + (guide ? '<a class="outline" href="#place/' + guide.id + '">District guide</a>' : '') +
+    '</p></div>' + (chosenCategory === 'night' ? '<a class="outline" href="' + nightlifeLink(district) + '">Clubs &amp; Pubs directory</a>' : '') +
+    (guide ? '<a class="outline" href="#place/' + guide.id + '">District guide</a>' : '') +
     '</div><div class="stack">' + topSections + '</div>' +
     (picks.length ? '<details class="panel spacer" id="all-nepal-places"><summary>All ' + picks.length + ' listed places</summary><div class="spacer"></div></details>' : '');
   const allPlaces = main.querySelector('#all-nepal-places');
@@ -472,7 +530,8 @@ async function discoveryPage(page, generation) {
       button('Use my location','first-location') + '</div>' : '') +
     '<nav class="categories" aria-label="Place categories">' + [['','All', '', ''],...state.session.categories].map(([key,label]) =>
       '<button type="button" data-category="' + esc(key) + '" aria-pressed="' + (state.category === key) + '">' + icon(key || 'explore') + esc(label) + '</button>').join('') +
-    '</nav><section aria-labelledby="top-title"><div class="section-head"><div><h2 id="top-title">' + esc(filterTitle) +
+    '</nav>' + (state.category === 'night' ? '<div class="spacer"><a class="outline" href="#nightlife">Clubs &amp; Pubs in all 77 districts</a></div>' : '') +
+    '<section aria-labelledby="top-title"><div class="section-head"><div><h2 id="top-title">' + esc(filterTitle) +
     '</h2><p>Within ' + state.radius + ' km · straight-line distance</p></div>' + (result.top.length < 5 ? expansion() : '') + '</div>' +
     (page === 'map' ? '<div id="map-view"></div>' : result.top.length ? cards(result.top) : '<p class="empty">No nearby places match these filters.</p>') +
     '</section><div class="filters"><button id="open-now" class="chip ' + (state.open ? 'on' : '') + '" aria-pressed="' + state.open + '">Open now</button>' +
@@ -522,7 +581,9 @@ async function placePage(id,generation) {
   }).join('');
   const slots = place.slots.filter(slot => slot.remaining > 0);
   const planned = tripStops().some(stop => Number(stop.id) === Number(id));
-  main.innerHTML = '<a class="text-link" href="' + (place.editorial_rank || place.osm_source ? '#nepal' : '#explore') + '">← Back to Explore</a><div class="spacer">' + placeArtwork(place,'detail-photo') + '</div>' +
+  const back = place.category === 'night' ? nightlifeLink(place.district) : place.editorial_rank || place.osm_source ? '#nepal' : '#explore';
+  main.innerHTML = '<a class="text-link" href="' + back + '">' + (place.category === 'night' ? '← Clubs &amp; Pubs' : '← Back to Explore') +
+    '</a><div class="spacer">' + placeArtwork(place,'detail-photo') + '</div>' +
     '<div class="detail-summary"><div class="row"><span class="badge">' + esc(category(place.category)) + '</span>' +
     (place.verified_at ? '<span class="badge">Verified place</span>' : '') +
     (place.demo ? '<span class="badge amber">Demo listing</span>' : '') + (place.sponsored ? '<span class="badge amber">Sponsored</span>' : '') +
@@ -624,6 +685,20 @@ function guestPage(title,description) {
   action(findAction(main,'sign-in'),() => signIn());
   action(findAction(main,'register'),() => authDialog(true));
 }
+function suggestPlace(area,nightlife = false) {
+  promptForm(nightlife ? 'Suggest a club or pub' : 'Suggest a public place',
+    input('Place name','name','text','','required') +
+    (nightlife ? '<p class="fine">Enter the venue’s exact map coordinates so it appears in the right district.</p>' :
+      select('Category','category',[['visit','Sightseeing'],['nature','Nature'],['activities','Activities']])) +
+    input('City','city','text',area.name,'required') + input('Address','address','text','','required') +
+    '<div class="form-grid">' + input('Latitude','lat','number',nightlife ? '' : area.lat,'step="any" min="-90" max="90" required') +
+    input('Longitude','lon','number',nightlife ? '' : area.lon,'step="any" min="-180" max="180" required') + '</div>' +
+    textarea('Description','description','',true) + input('Photo URL (optional)','photo','url'),'Send suggestion',async data => {
+      await api('/suggest',nightlife ? {...data,category:'night'} : data);
+      await render();
+      toast('Suggestion sent for moderation.');
+    });
+}
 async function profilePage(generation) {
   const user = state.session.user;
   if (!user) return guestPage('Your profile','Sign in to keep track of trips, reviews, and bookings.');
@@ -715,14 +790,7 @@ async function profilePage(generation) {
   action(findAction(main,'support'),() => promptForm('Contact support',textarea('How can we help? Include the record or report ID if you have one.','reason','',true),'Send to support',async data => {
     await api('/support',data); await render(); toast('Support request sent.');
   }));
-  action(findAction(main,'suggest'),() => promptForm('Suggest a public place',
-    input('Place name','name','text','','required') + select('Category','category',[['visit','Sightseeing'],['nature','Nature'],['activities','Activities']]) +
-    input('City','city','text',state.area.name,'required') + input('Address','address','text','','required') +
-    '<div class="form-grid">' + input('Latitude','lat','number',state.area.lat,'step="any" required') +
-    input('Longitude','lon','number',state.area.lon,'step="any" required') + '</div>' +
-    textarea('Description','description','',true) + input('Photo URL (optional)','photo','url'),'Send suggestion',async data => {
-      await api('/suggest',data); await render(); toast('Suggestion sent for moderation.');
-    }));
+  action(findAction(main,'suggest'),() => suggestPlace(state.area));
   for (const item of profile.bookings) action(findAction(main,'cancel-' + item.id),() => promptForm('Cancel booking',
     '<p>This releases your spot and creates a refund request for review.</p>','Cancel booking',async () => {
       await api('/bookings/' + item.id + '/status',{state:'canceled'}); await render();
@@ -752,6 +820,7 @@ export async function render() {
     }
     else if (page === 'explore' || page === 'map') await discoveryPage(page,generation);
     else if (page === 'nepal') await nepalPage(generation);
+    else if (page === 'nightlife') await nightlifePage(id,generation);
     else if (page === 'place' && /^\d+$/.test(id)) await placePage(id,generation);
     else if (page === 'saved') await savedPage(generation);
     else if (page === 'trip') await tripPage(() => generation === currentRender);

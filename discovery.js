@@ -9,7 +9,7 @@ export const categories = [
   ['food','Food','Food and restaurants','◌'],
   ['cafe','Cafés','Cafés and bakeries','♨'],
   ['stay','Stays','Hotels, lodges, and homestays','▤'],
-  ['night','Nightlife','Pubs and nightlife','◐'],
+  ['night','Clubs & Pubs','Clubs, pubs, bars, and nightlife','◐'],
   ['essentials','Essentials','Groceries and essentials','▦'],
   ['fashion','Fashion','Clothing, shoes, and accessories','◇'],
   ['shops','Markets','Local shops, markets, and souvenirs','▧'],

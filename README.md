@@ -38,6 +38,11 @@ illustrative and the demo cards and ratings are labeled.
 
 ## Try the main journeys
 
+- **Clubs & Pubs:** Select the category in Explore, then open its national
+  directory to browse all 77 districts or find a venue by name. Districts
+  without catalog entries are labeled, and signed-in travelers can suggest
+  missing venues for moderation.
+
 - **Profile:** After sign-in, edit your display name, phone, hometown, bio and
   travel interest. View your account status, bookings, reviews and requests,
   or jump to your saved places and itinerary. The optional PAN reference

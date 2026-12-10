@@ -1,4 +1,4 @@
-const version = 'roamly-shell-v7';
+const version = 'roamly-shell-v8';
 const shell = ['/', '/styles.css', '/app.js', '/dashboard.js', '/distance.js', '/nepal-atlas.js', '/trip.js', '/trip-model.js',
   '/data/nepal-districts.json', '/brand/icon.svg', '/app.webmanifest', '/images/trail.webp'];
 self.addEventListener('install', event => event.waitUntil(caches.open(version).then(cache => cache.addAll(shell))));

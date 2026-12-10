@@ -16,3 +16,9 @@ Each row contains name, category, district, latitude, longitude, layer
 geometry type and source ID, and feature class. No opening hours, prices, or
 ratings are inferred. The data is available separately at
 `/data/nepal-mapped-places.json` when Roamly is hosted.
+
+`nepal-nightlife.json` uses the same source, license, format and district
+assignment. It supplements nightlife with named bars, pubs, nightclubs and
+beer gardens from the same POI layers, without the five-per-district cap.
+It excludes source records already present in the general catalog and
+obvious non-nightlife names.

@@ -138,6 +138,10 @@ test('every district is present on the map and has its own discoverable guide', 
   assert.ok(mapped.length > 2000);
   assert.equal(new Set(mapped.map(place => place.category)).size,10);
   assert.ok(mapped.every(place => !place.review_count && districtAt(place.lat,place.lon)?.district === place.district));
+  const nightlife = nationwidePlaces(places,{category:'night'}).filter(place => !place.demo && !place.district_guide);
+  assert.ok(nightlife.length > 175);
+  assert.equal(new Set(nightlife.filter(place => place.osm_source).map(place => place.osm_source)).size,
+    nightlife.filter(place => place.osm_source).length);
 });
 
 test('GPS distance stays separate from the requested route', () => {

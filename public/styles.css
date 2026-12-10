@@ -238,6 +238,12 @@ details>summary{cursor:pointer;padding:8px 0;font-weight:750}
 .profile-bio {white-space:pre-wrap;overflow-wrap:anywhere}
 @media(min-width:800px){.profile-grid {grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}}
 html {scroll-padding-block:80px calc(70px + env(safe-area-inset-bottom))}
+.nightlife-layout {display:grid;gap:20px;align-items:start}
+.nightlife-layout > section {min-width:0}
+.night-district-list {display:grid;gap:5px;max-height:20rem;overflow:auto}
+.night-district-list a {display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:8px;background:var(--ivory)}
+.night-district-list a:hover,.night-district-list a[aria-current="page"] {background:var(--sage);color:var(--forest)}
+@media(min-width:800px){.nightlife-layout {grid-template-columns:minmax(230px,1fr) minmax(0,3fr)}}
 @media (prefers-reduced-motion:no-preference) {
   .hero-copy,.page-banner {animation: rise-in 360ms ease-out both}
   dialog[open] {animation: rise-in 180ms ease-out both}
