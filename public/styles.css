@@ -212,6 +212,21 @@ details>summary{cursor:pointer;padding:8px 0;font-weight:750}
 }
 .page-banner h1 {font-size: clamp(2.15rem,5vw,4rem)}
 .page-banner p {color: #e3f1e8}
+.district-hero {grid-template-rows:1fr auto;background:#102f29}
+.district-hero .hero-image {inset:0;width:100%;height:100%;object-position:62% 50%}
+.district-hero::after {background:linear-gradient(90deg,#0b2925f5 0%,#102f29bf 41%,#102f2926 100%),linear-gradient(0deg,#0a221ed9 0%,transparent 42%)}
+.district-hero .hero-copy {max-width:850px}
+.district-banner {min-height:275px}
+.district-banner h1 {font-size:clamp(2.1rem,6vw,4.5rem)}
+.district-banner .hero-copy {padding-block:clamp(24px,4vw,48px)}
+.scene-credit {justify-self:end;align-self:end;display:grid;gap:2px;max-width:calc(100% - 32px);margin:0 16px 14px;padding:6px 10px;text-align:right;line-height:1.25;font-size:.78rem;color:#fff;background:#0a241ee8;border-radius:8px}
+.scene-credit strong {font-size:.88rem}
+.scene-credit a {text-decoration:underline;text-underline-offset:2px}
+@media(max-width:600px){
+  .district-hero::after {background:linear-gradient(90deg,#0b2925e6,#102f296e),linear-gradient(0deg,#0b2925db,transparent 50%)}
+  .district-hero .hero-image {object-position:56% 50%}
+  .district-hero .hero-copy {padding-bottom:22px}
+}
 .dash-content {min-width: 0}
 .dash-side {box-shadow: var(--surface-shadow)}
 .dash-card {background: #f7faf7}

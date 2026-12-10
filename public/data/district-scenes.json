@@ -1,0 +1,618 @@
+{
+  "Bhojpur": {
+    "landmark": "On Tyamke ridge",
+    "image": "/images/districts/bhojpur.webp",
+    "author": "Raishreekumar",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Tyamke_Peak_3010mtrs_Khotang_Bhojpur.jpg"
+  },
+  "Dhankuta": {
+    "landmark": "Tea gardens at sunset",
+    "image": "/images/districts/dhankuta.webp",
+    "author": "Ameet Ranjit Photography",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Sunset_%26_Tea_Garden.jpg"
+  },
+  "Ilam": {
+    "landmark": "Kanyam tea gardens",
+    "image": "/images/districts/ilam.webp",
+    "author": "Bijay chaurasia",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kanyam-0265.jpg"
+  },
+  "Jhapa": {
+    "landmark": "Arjundhara Temple",
+    "image": "/images/districts/jhapa.webp",
+    "author": "Nimesh Babu Oli",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Arjundhara_jhapa.JPG"
+  },
+  "Khotang": {
+    "landmark": "Halesi–Maratika",
+    "image": "/images/districts/khotang.webp",
+    "author": "Christopher J. Fynn",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:View_of_Maratika_~_Halesi.jpg"
+  },
+  "Morang": {
+    "landmark": "Biratnagar from above",
+    "image": "/images/districts/morang.webp",
+    "author": "Rejunpoudel7",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Biratnagar_Bazar_Drone_view.png"
+  },
+  "Okhaldhunga": {
+    "landmark": "Kosh Bhanjyang",
+    "image": "/images/districts/okhaldhunga.webp",
+    "author": "Kiran215",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kosh_Bhanjyang.jpg"
+  },
+  "Panchthar": {
+    "landmark": "Phidim",
+    "image": "/images/districts/panchthar.webp",
+    "author": "Bb8-bosco",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Phidim.jpg"
+  },
+  "Sankhuwasabha": {
+    "landmark": "Barun Valley",
+    "image": "/images/districts/sankhuwasabha.webp",
+    "author": "Sergey Pashko",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Morning_in_Yangle_Kharka,_3660m,_BARUN_trekking_2013._-_panoramio.jpg"
+  },
+  "Solukhumbu": {
+    "landmark": "Ama Dablam",
+    "image": "/images/districts/solukhumbu.webp",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Himalayas,_Ama_Dablam,_Nepal.jpg"
+  },
+  "Sunsari": {
+    "landmark": "Koshi Tappu Wildlife Reserve",
+    "image": "/images/districts/sunsari.webp",
+    "author": "Aditya Pal",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Wild_water_buffalo_at_Koshi_Tappu_Wildlife_Reserve.jpg"
+  },
+  "Taplejung": {
+    "landmark": "Pathibhara Devi shrine",
+    "image": "/images/districts/taplejung.webp",
+    "author": "Avista7",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Pathibhara_2014.JPG"
+  },
+  "Terhathum": {
+    "landmark": "Terhathum hills",
+    "image": "/images/districts/terhathum.webp",
+    "author": "Sthanabindra",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Beautiful_landscape_of_Tehrathum.jpg"
+  },
+  "Udayapur": {
+    "landmark": "Gaighat, Triyuga",
+    "image": "/images/districts/udayapur.webp",
+    "author": "Rmfenner",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:View_over_Gaighat,_Triyuga,_Nepal_2019_1577.jpg"
+  },
+  "Bara": {
+    "landmark": "Gadhimai shrine",
+    "image": "/images/districts/bara.webp",
+    "author": "Haribanshnp",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Gadhimai_2025_03_28.jpg"
+  },
+  "Dhanusha": {
+    "landmark": "Janaki Mandir",
+    "image": "/images/districts/dhanusha.webp",
+    "author": "Abhishek Dutta (http://abhishekdutta.org), fix  chromatic aberration by uploader",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Janki_Mandir_alt_version.jpg"
+  },
+  "Mahottari": {
+    "landmark": "Jaleshwar Mahadev Temple",
+    "image": "/images/districts/mahottari.webp",
+    "author": "Aditya Pal",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Jaleshwar_Mahadev_Temple_front_view.jpg"
+  },
+  "Parsa": {
+    "landmark": "Ghadiarwa, Birgunj",
+    "image": "/images/districts/parsa.webp",
+    "author": "Nahyd Akhtar",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ghadiarwa_mai_temple_3.jpg"
+  },
+  "Rautahat": {
+    "landmark": "Nunthar Shiva Mandir",
+    "image": "/images/districts/rautahat.webp",
+    "author": "Gaurav Dhwaj Khadka",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Nunthar_Shiva_Mandir.jpg"
+  },
+  "Saptari": {
+    "landmark": "Chhinnamasta Temple",
+    "image": "/images/districts/saptari.webp",
+    "author": "Bijay Chaurasia",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Chhinnamasta_Temple,_Saptari-WLV-0806.jpg"
+  },
+  "Sarlahi": {
+    "landmark": "Bagmati River, Sarlahi",
+    "image": "/images/districts/sarlahi.webp",
+    "author": "Gaurav Dhwaj Khadka",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bagmati_River_at_Sarlahi.jpg"
+  },
+  "Siraha": {
+    "landmark": "Salahesh Fulbari",
+    "image": "/images/districts/siraha.webp",
+    "author": "Haribanshnp",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Salahesh_Fulbari.jpg"
+  },
+  "Bhaktapur": {
+    "landmark": "Bhaktapur Durbar Square",
+    "image": "/images/districts/bhaktapur.webp",
+    "author": "Bikram Pratap Singh",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:View_of_Bhaktapur_Durbar_Square.jpg"
+  },
+  "Chitwan": {
+    "landmark": "Chitwan National Park wetlands",
+    "image": "/images/districts/chitwan.webp",
+    "author": "Vadim Tolbatov",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Chitwan_swamp.jpg"
+  },
+  "Dhading": {
+    "landmark": "Kalo Daha, Ruby Valley",
+    "image": "/images/districts/dhading.webp",
+    "author": "Megaurab09",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kalo_Daha_Lake_of_Ruby_Valley.jpg"
+  },
+  "Dolakha": {
+    "landmark": "Gaurishankar range",
+    "image": "/images/districts/dolakha.webp",
+    "author": "Prashant Koju",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gaurishankar_Himal_range.jpg"
+  },
+  "Kathmandu": {
+    "landmark": "Swayambhunath",
+    "image": "/images/districts/kathmandu.webp",
+    "author": "Nabin K. Sapkota",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Swayambhunath_2018.jpg"
+  },
+  "Kavrepalanchok": {
+    "landmark": "Historic Panauti",
+    "image": "/images/districts/kavrepalanchok.webp",
+    "author": "WrackAce",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Panauti_Core_Settlement.jpg"
+  },
+  "Lalitpur": {
+    "landmark": "Patan Durbar Square",
+    "image": "/images/districts/lalitpur.webp",
+    "author": "Zulufive",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Patan_durbar_square.jpg"
+  },
+  "Makwanpur": {
+    "landmark": "Makwanpur Fort",
+    "image": "/images/districts/makwanpur.webp",
+    "author": "Yogwis",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Makwanpur_Fort.jpg"
+  },
+  "Nuwakot": {
+    "landmark": "Nuwakot Durbar",
+    "image": "/images/districts/nuwakot.webp",
+    "author": "Bijaya2043",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Nuwakot_Palace_(5).jpg"
+  },
+  "Ramechhap": {
+    "landmark": "Pancha Pokhari",
+    "image": "/images/districts/ramechhap.webp",
+    "author": "Bijaya2043",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Pancha_Pokhari,Ramechhap130811IMG_23560005.JPG"
+  },
+  "Rasuwa": {
+    "landmark": "Gosaikunda in winter",
+    "image": "/images/districts/rasuwa.webp",
+    "author": "Saroj Pandey",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Holy_Gosainkunda_Lake_during_the_winter._(By_Saroj_Pandey).jpg"
+  },
+  "Sindhuli": {
+    "landmark": "Sindhuli Gadhi",
+    "image": "/images/districts/sindhuli.webp",
+    "author": "Krish Dulal",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Sindhuli_Fort_01.jpg"
+  },
+  "Sindhupalchok": {
+    "landmark": "Panch Pokhari",
+    "image": "/images/districts/sindhupalchok.webp",
+    "author": "Keshav Pudasaini",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Panch_Pokhari,_Sindhupalchowk_,Nepal.JPG"
+  },
+  "Baglung": {
+    "landmark": "Baglung Kalika Temple",
+    "image": "/images/districts/baglung.webp",
+    "author": "Bishow11",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Baglung_kalika_temple.jpg"
+  },
+  "Gorkha": {
+    "landmark": "Gorkha Durbar",
+    "image": "/images/districts/gorkha.webp",
+    "author": "Anuj Devkota",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gorkha_Palace_durbar.jpg"
+  },
+  "Kaski": {
+    "landmark": "Phewa Lake, Pokhara",
+    "image": "/images/districts/kaski.webp",
+    "author": "Jmhullot",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Phewa_lake,_Pokhara.jpg"
+  },
+  "Lamjung": {
+    "landmark": "Ghalegaun",
+    "image": "/images/districts/lamjung.webp",
+    "author": "Britti paudyal",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ghalegaun,_Village_in_Lamjung.jpg"
+  },
+  "Manang": {
+    "landmark": "Tilicho Lake and Tilicho Peak",
+    "image": "/images/districts/manang.webp",
+    "author": "Solundir",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Peak_Tilicho_and_Lake_Tilicho.jpg"
+  },
+  "Mustang": {
+    "landmark": "Lo Manthang, Upper Mustang",
+    "image": "/images/districts/mustang.webp",
+    "author": "Megaurab09",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Walled_City_of_Lo_Manthang.jpg"
+  },
+  "Myagdi": {
+    "landmark": "Poon Hill sunrise",
+    "image": "/images/districts/myagdi.webp",
+    "author": "Thapaliyashreeram",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Poon_hill_sunrise.jpg"
+  },
+  "Nawalpur": {
+    "landmark": "Shashwat Dham",
+    "image": "/images/districts/nawalpur.webp",
+    "author": "Gaurav Dhwaj Khadka",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Shashwat_dham.jpg"
+  },
+  "Parbat": {
+    "landmark": "Kali Gandaki near Kusma",
+    "image": "/images/districts/parbat.webp",
+    "author": "Saddam19",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kali_Gandaki_River_near_Kushma_Nepal.jpg"
+  },
+  "Syangja": {
+    "landmark": "Biruwa, Gabudanda",
+    "image": "/images/districts/syangja.webp",
+    "author": "Pitambar Bhattarai",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Biruwa,_Gabudanda.jpg"
+  },
+  "Tanahun": {
+    "landmark": "Old Bandipur",
+    "image": "/images/districts/tanahun.webp",
+    "author": "Bijay Chaurasia",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bandipur,_Nepal-WLV-1852.jpg"
+  },
+  "Arghakhanchi": {
+    "landmark": "Arghakhanchi landscape",
+    "image": "/images/districts/arghakhanchi.webp",
+    "author": "Punya",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:%E0%A4%85%E0%A4%B0%E0%A5%8D%E0%A4%98%E0%A4%BE%E0%A4%96%E0%A4%BE%E0%A4%81%E0%A4%9A%E0%A5%80_02.JPG"
+  },
+  "Banke": {
+    "landmark": "Banke National Park",
+    "image": "/images/districts/banke.webp",
+    "author": "Hopingyousuf",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Banke_National_Park.jpg"
+  },
+  "Bardiya": {
+    "landmark": "Bardiya National Park",
+    "image": "/images/districts/bardiya.webp",
+    "author": "Prabina Karki",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bardiya_02.jpg"
+  },
+  "Dang": {
+    "landmark": "Ambikeshwari Temple, Ghorahi",
+    "image": "/images/districts/dang.webp",
+    "author": "Aniket Acharya - Hiro",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ambikeshwari_Temple_%E0%A4%85%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%BF%E0%A4%95%E0%A5%87%E0%A4%B6%E0%A5%8D%E0%A4%B5%E0%A4%B0%E0%A5%80_%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A4%BF%E0%A4%B0,_Ghorahi.jpg"
+  },
+  "Gulmi": {
+    "landmark": "Gulmi hill country",
+    "image": "/images/districts/gulmi.webp",
+    "author": "Himalpoudel64",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Mountain_view_2_from_Gulmi_District.jpg"
+  },
+  "Kapilvastu": {
+    "landmark": "Ancient Tilaurakot",
+    "image": "/images/districts/kapilvastu.webp",
+    "author": "Sabina Bajracharya",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Tilaurakot,_Kapilvastu_Ancient_Shakya_Capital_12.jpg"
+  },
+  "Palpa": {
+    "landmark": "Rani Mahal",
+    "image": "/images/districts/palpa.webp",
+    "author": "DrooNa.Bhusal",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:RaniMahal,_Palpa.jpg"
+  },
+  "Parasi": {
+    "landmark": "Ramagrama Stupa",
+    "image": "/images/districts/parasi.webp",
+    "author": "Sukrat Gaud",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ramgram_Stupa_2.jpg"
+  },
+  "Pyuthan": {
+    "landmark": "Swargadwari Temple",
+    "image": "/images/districts/pyuthan.webp",
+    "author": "Niraj Subedi",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Swargadwari_temple.jpg"
+  },
+  "Rolpa": {
+    "landmark": "Apple orchards of Chalabang",
+    "image": "/images/districts/rolpa.webp",
+    "author": "Vishal Acharya",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Garden_At_Chalabang.jpg"
+  },
+  "Rukum East": {
+    "landmark": "Rukmini Lake, Rukumkot",
+    "image": "/images/districts/rukum-east.webp",
+    "author": "Bisheshwor",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Rukmini_taal.jpg"
+  },
+  "Rupandehi": {
+    "landmark": "Maya Devi Temple, Lumbini",
+    "image": "/images/districts/rupandehi.webp",
+    "author": "Bibek Raj Pandeya",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:BRP_Lumbini_Mayadevi_temple.jpg"
+  },
+  "Dailekh": {
+    "landmark": "Guranshe hills",
+    "image": "/images/districts/dailekh.webp",
+    "author": "Janak Poudel",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Guranshe.jpg"
+  },
+  "Dolpa": {
+    "landmark": "Shey Phoksundo Lake",
+    "image": "/images/districts/dolpa.webp",
+    "author": "Carsten.nebel",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Panorama_phoksumdo_lake_from_camp.jpg"
+  },
+  "Humla": {
+    "landmark": "Simikot",
+    "image": "/images/districts/humla.webp",
+    "author": "Bajraniraj",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Simikot_N.jpg"
+  },
+  "Jajarkot": {
+    "landmark": "Jajarkot Durbar",
+    "image": "/images/districts/jajarkot.webp",
+    "author": "AviAmt",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Jajarkot_durbar.jpg"
+  },
+  "Jumla": {
+    "landmark": "Sinja Valley",
+    "image": "/images/districts/jumla.webp",
+    "author": "Soraj Shahi",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Narakot_Sinja_Valley.JPG"
+  },
+  "Kalikot": {
+    "landmark": "Karnali River at Jite Gadhi",
+    "image": "/images/districts/kalikot.webp",
+    "author": "Sugar.xli",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Karnali_River,Jite_Gadhi,Kalikot.jpg"
+  },
+  "Mugu": {
+    "landmark": "Rara Lake",
+    "image": "/images/districts/mugu.webp",
+    "author": "Aadesh Baniya",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Rara_lake,_Mugu.jpg"
+  },
+  "Rukum West": {
+    "landmark": "Khalanga, Musikot",
+    "image": "/images/districts/rukum-west.webp",
+    "author": "Rambsham",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Rukum_Khalanga.jpg"
+  },
+  "Salyan": {
+    "landmark": "Kupinde Lake",
+    "image": "/images/districts/salyan.webp",
+    "author": "Amrit8141",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kupinde_Lake_Salyan_Nepal.jpg"
+  },
+  "Surkhet": {
+    "landmark": "Bulbule Lake",
+    "image": "/images/districts/surkhet.webp",
+    "author": "Janak Poudel",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Boating_at_Bulbule_lake_02.jpg"
+  },
+  "Achham": {
+    "landmark": "Ramaroshan Lake",
+    "image": "/images/districts/achham.webp",
+    "author": "Gagan Raj Rai",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ramaroshan_lake_2.JPG"
+  },
+  "Baitadi": {
+    "landmark": "Tripurasundari Temple",
+    "image": "/images/districts/baitadi.webp",
+    "author": "Nirajan pant",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Tripurasundari_temple,_Baitadi.jpg"
+  },
+  "Bajhang": {
+    "landmark": "Mount Saipal",
+    "image": "/images/districts/bajhang.webp",
+    "author": "SimulationWig",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Mt_Saipal.png"
+  },
+  "Bajura": {
+    "landmark": "Badimalika Peak",
+    "image": "/images/districts/bajura.webp",
+    "author": "sigdelsanjog",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Badimalika_Peak_as_seen_from_Bamta,_Bajura,_Nepal_(cropped).jpg"
+  },
+  "Dadeldhura": {
+    "landmark": "Amargadhi Fort",
+    "image": "/images/districts/dadeldhura.webp",
+    "author": "रमेश सिंह बोहरा",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Amaragadhi_killa_1000.png"
+  },
+  "Darchula": {
+    "landmark": "Api Nampa",
+    "image": "/images/districts/darchula.webp",
+    "author": "Benmerdmann",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Api_Nampa.JPG"
+  },
+  "Doti": {
+    "landmark": "Khaptad National Park",
+    "image": "/images/districts/doti.webp",
+    "author": "Rajanmaharjan",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Khaptad_National_Park.JPG"
+  },
+  "Kailali": {
+    "landmark": "Ghodaghodi Lake",
+    "image": "/images/districts/kailali.webp",
+    "author": "Ganesh Paudel",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ghodaghodi_Lake1.JPG"
+  },
+  "Kanchanpur": {
+    "landmark": "Rani Tal, Shuklaphanta",
+    "image": "/images/districts/kanchanpur.webp",
+    "author": "Ganesh Paudel",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ranitaal1.JPG"
+  }
+}

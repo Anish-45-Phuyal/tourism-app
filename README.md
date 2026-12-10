@@ -95,6 +95,10 @@ illustrative and the demo cards and ratings are labeled.
   opening hours. See the [catalog source and license](public/data/NEPAL-MAPPED-PLACES.md).
   The map uses a simplified [GeoJSON Nepal dataset](https://github.com/mesaugat/geoJSON-Nepal).
   The [MIT license](public/data/NEPAL-BOUNDARIES-LICENSE.txt) is included.
+- **District photography:** Changing the Explore area swaps the hero for a
+  photo from that district. Selected districts in the Nepal map and venue
+  directories use the same photography. See the [image credits](public/data/district-scenes.json)
+  for landmarks, photographers, source files and licenses.
 - **Distance and directions:** Select **Use my location** on the Nepal map
   or a place detail page to see straight-line distance from your GPS fix.
   Pick a travel mode on the detail page and open **Directions** for the route,

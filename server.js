@@ -5,7 +5,7 @@ import { get, run, all, setting, transaction } from './db.js';
 import { digest, randomToken, passwordHash, verifyPassword, verifyTotp, validPassword } from './auth.js';
 import { categories, areas, distance, rank, openNow } from './discovery.js';
 import { provinces } from './nepal.js';
-import { nepalDistricts, nationwidePlaces } from './nepal-map.js';
+import { districtAt, nepalDistricts, nationwidePlaces } from './nepal-map.js';
 import { availableSlots, createPayment, receiveSandboxWebhook, sandboxEnabled, simulate } from './payments.js';
 import { routedLegs } from './trip-routing.js';
 
@@ -202,7 +202,7 @@ route('GET','/api/discover', ctx => {
   if (preview) return response;
   run("INSERT INTO activity (kind,city,query,results) VALUES ('search',?,?,?)", str(ctx.url.searchParams.get('area'), 80),
     options.query || options.category, response.top.length + response.rest.length);
-  return response;
+  return { ...response,district:districtAt(options.lat,options.lon)?.district || null };
 });
 route('GET','/api/nepal', ctx => {
   return nationwidePlaces(all(statsSql + " WHERE p.state='published' AND p.sponsored=0"),{

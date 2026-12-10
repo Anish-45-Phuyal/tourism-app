@@ -347,6 +347,29 @@ function expansion() {
 }
 let nepalFilters = {};
 let nepalMapPlaces = false;
+let districtScenesRequest;
+function districtScenes() {
+  districtScenesRequest ??= fetch('/data/district-scenes.json').then(response => {
+    if (!response.ok) throw new Error('District photos unavailable.');
+    return response.json();
+  }).catch(() => {
+    districtScenesRequest = undefined;
+    return {};
+  });
+  return districtScenesRequest;
+}
+function sceneImage(scene) {
+  return scene ? '<img class="hero-image" alt="" fetchpriority="high" src="' + esc(scene.image) + '">' : '';
+}
+function sceneCredit(scene) {
+  return scene ? '<div class="scene-credit"><strong>' + esc(scene.landmark) + '</strong><span>Adapted photo: <a href="' +
+    esc(scene.source) + '" target="_blank" rel="noopener">' + esc(scene.author) + '</a> &middot; <a href="' +
+    esc(scene.licenseUrl) + '" target="_blank" rel="noopener">' + esc(scene.license) + '</a></span></div>' : '';
+}
+function districtBanner(scene,heading,description,actions) {
+  return '<section class="hero district-hero district-banner">' + sceneImage(scene) + '<div class="hero-copy"><h1>' + esc(heading) +
+    '</h1><p>' + esc(description) + '</p>' + actions + '</div>' + sceneCredit(scene) + '</section>';
+}
 const directories = {
   nightlife:{ category:'night',title:'Clubs & Pubs',description:'Browse clubs, pubs, bars and other nightlife listings across Nepal.',
     search:'Find a venue',terms:'clubs and pubs',plural:'venues',suggest:'Suggest a club or pub' },
@@ -371,14 +394,18 @@ async function districtDirectory(path,districtId,generation) {
   const isStay = path === 'stays';
   const districts = [...state.session.districts].sort((a,b) => a.district.localeCompare(b.district));
   const selected = districts.find(area => encodeURIComponent(area.district) === districtId);
-  const entries = (await api('/nepal?category=' + config.category)).filter(place => !place.demo && !place.district_guide);
+  const [places,scenes] = await Promise.all([
+    api('/nepal?category=' + config.category), selected ? districtScenes() : {}
+  ]);
+  const entries = places.filter(place => !place.demo && !place.district_guide);
   if (generation !== currentRender) return;
   const byDistrict = Map.groupBy(entries,place => place.district);
   const venues = selected ? byDistrict.get(selected.district) || [] : entries;
   const typeCounts = isStay ? Map.groupBy(venues,stayType) : null;
-  main.innerHTML = '<section class="page-banner"><h1>' + esc(config.title) + '</h1><p>' + esc(config.description) + '</p>' +
-    '<div class="actions"><a class="outline" href="#explore">Nearby places</a>' +
-    button(state.position ? 'Refresh my location' : 'Use my location for distances','night-location') + '</div></section>' +
+  main.innerHTML = districtBanner(scenes[selected?.district],config.title,selected ?
+    selected.district + ' · ' + selected.province : config.description,
+    '<div class="actions spacer"><a class="outline" href="#explore">Nearby places</a>' +
+    button(state.position ? 'Refresh my location' : 'Use my location for distances','night-location') + '</div>') +
     '<div class="nightlife-layout spacer"><section class="panel stack"><h2>District directory</h2>' +
     '<p class="fine">' + districts.length + ' districts &middot; ' + districts.filter(area => byDistrict.has(area.district)).length +
     ' with listed ' + esc(config.plural) + '</p>' +
@@ -457,9 +484,10 @@ async function nepalPage(generation) {
   const target = districts.find(area => area.district === district);
   const visibleDistricts = districts.filter(area => !province || area.province === province)
     .sort((a,b) => a.district.localeCompare(b.district));
-  const [entries,geometry] = await Promise.all([
+  const [entries,geometry,scenes] = await Promise.all([
     api('/nepal?' + new URLSearchParams(nepalFilters)),
-    districtGeometry().catch(() => null)
+    districtGeometry().catch(() => null),
+    target ? districtScenes() : {}
   ]);
   if (generation !== currentRender) return;
   const picks = entries.filter(place => !place.district_guide && !place.demo);
@@ -470,8 +498,10 @@ async function nepalPage(generation) {
       (matching.length ? cards(matching.slice(0,5)) : '<p class="muted">No named places are listed in this category for the selected filters.</p>') +
       '</section>';
   }).join('');
-  main.innerHTML = '<div class="section-head"><div><h1>Explore Nepal</h1><p>77 districts across seven provinces.</p></div><a class="outline" href="#explore">Back to nearby</a></div>' +
-    '<form class="form panel"><div class="form-grid">' + input('Search destinations','q','search',q || '') +
+  main.innerHTML = (target ? districtBanner(scenes[target.district],target.district,target.province,
+    '<div class="actions spacer"><a class="outline" href="#explore">Back to nearby</a></div>') :
+    '<div class="section-head"><div><h1>Explore Nepal</h1><p>77 districts across seven provinces.</p></div><a class="outline" href="#explore">Back to nearby</a></div>') +
+    '<form class="form panel spacer"><div class="form-grid">' + input('Search destinations','q','search',q || '') +
     select('Province','province',[['','All provinces'],...state.session.provinces.map(name => [name,name])],province) +
     select('District','district',[['','All districts'],...visibleDistricts.map(area => [area.district,area.district])],district) +
     select('Category','category',[['','All categories'],...state.session.categories.map(([key,label]) => [key,label])],chosenCategory) +
@@ -560,7 +590,7 @@ async function nepalPage(generation) {
 }
 async function discoveryPage(page, generation) {
   const params = new URLSearchParams({ lat:state.area.lat,lon:state.area.lon,radius:state.radius,category:state.category,q:state.query,open:state.open ? 1 : 0,area:state.area.name });
-  const result = await api('/discover?' + params);
+  const [result,scenes] = await Promise.all([api('/discover?' + params),districtScenes()]);
   if (generation !== currentRender) return;
   const display = [...result.top,...result.rest,...result.sponsored];
   const featured = state.session.featured;
@@ -568,10 +598,11 @@ async function discoveryPage(page, generation) {
     [...result.top,...result.rest].filter(place => place.category === featured.category).slice(0,4) : [];
   const filterTitle = state.category ? 'Top ' + (result.top.length || 'results') + ' · ' + category(state.category) : 'Top 5 Near You';
   const categoryDirectory = directoryPath(state.category);
-  main.innerHTML = '<section class="hero"><img class="hero-image" alt="" src="/images/stupa.webp"><div class="hero-copy"><span class="location-note">' + icon('pin') + esc(state.area.label) +
+  const scene = scenes[state.area.district || result.district];
+  main.innerHTML = '<section class="hero district-hero discovery-hero">' + sceneImage(scene) + '<div class="hero-copy"><span class="location-note">' + icon('pin') + esc(state.area.label) +
     '</span><h1>Find somewhere<br>worth going.</h1><p>Explore places, food, and things to do near you.</p><form class="search" role="search">' +
     icon('search') + '<input name="q" type="search" placeholder="Try momos, coffee, or a viewpoint" aria-label="Search nearby places" value="' +
-    esc(state.query) + '"><button class="primary">Search</button></form></div></section>' +
+    esc(state.query) + '"><button class="primary">Search</button></form></div>' + sceneCredit(scene) + '</section>' +
     (state.session.announcement ? '<p class="announcement">' + esc(state.session.announcement) + '</p>' : '') +
     '<div class="section-head"><a class="outline" href="#nepal">' + icon('map') + 'Nepal map · 77 districts</a></div>' +
     (!savedLocal('askedLocation') && state.area.name === 'Kathmandu' ?
@@ -677,7 +708,7 @@ async function placePage(id,generation) {
     state.category = '';
     state.query = '';
     state.open = false;
-    activateArea({ name:place.name,label:place.name + ' · ' + place.province,lat:place.lat,lon:place.lon });
+    activateArea({ name:place.name,label:place.name + ' · ' + place.province,district:place.district,lat:place.lat,lon:place.lon });
     go('explore');
   });
   action(findAction(main,'add-trip'),async () => {
