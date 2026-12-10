@@ -119,7 +119,7 @@ export async function refreshSession() {
 }
 function nav(page) {
   const tabs = [['explore','Explore'],['map','Map'],['saved','Saved'],['trip','Trip plan'],state.session.user ? ['profile','Profile'] : ['welcome','Sign in']];
-  const active = page === 'nepal' ? 'map' : ['place','nightlife'].includes(page) ? 'explore' : page;
+  const active = page === 'nepal' ? 'map' : ['place','nightlife','stays'].includes(page) ? 'explore' : page;
   const links = tabs.map(([key,label]) => '<a class="nav-link ' + (key === active ? 'active" aria-current="page' : '') + '" href="#' + key + '">' +
     icon(key === 'welcome' ? 'profile' : key) + esc(label) + '</a>').join('');
   document.querySelector('#desktop-nav').innerHTML = links;
@@ -347,40 +347,64 @@ function expansion() {
 }
 let nepalFilters = {};
 let nepalMapPlaces = false;
-const nightlifeLink = district => '#nightlife' + (district ? '/' + encodeURIComponent(district) : '');
-async function nightlifePage(districtId,generation) {
+const directories = {
+  nightlife:{ category:'night',title:'Clubs & Pubs',description:'Browse clubs, pubs, bars and other nightlife listings across Nepal.',
+    search:'Find a venue',terms:'clubs and pubs',suggest:'Suggest a club or pub' },
+  stays:{ category:'stay',title:'Stays',description:'Find lodges, resorts, hotels and other places to stay by district.',
+    search:'Find a stay',terms:'lodges, resorts and hotels',suggest:'Suggest a stay' }
+};
+const directoryLink = (path,district) => '#' + path + (district ? '/' + encodeURIComponent(district) : '');
+const directoryPath = category => Object.keys(directories).find(path => directories[path].category === category);
+const stayTypes = [['lodge','Lodges'],['resort','Resorts'],['hotel','Hotels'],['guest','Guesthouses & homestays'],['other','Other stays']];
+function stayType(place) {
+  if (/\bresorts?\b|रिसोर्ट|रिजोर्ट/iu.test(place.name) || /^(?:A|Mapped as) resort\b/i.test(place.description)) return 'resort';
+  if (/\blodges?\b|लज/iu.test(place.name)) return 'lodge';
+  if (/\b(guest\s*house|home\s*stay)s?\b|होमस्टे|गेस्ट हाउस/iu.test(place.name) ||
+      /^Mapped as guest[ _]?house in OpenStreetMap/i.test(place.description)) return 'guest';
+  if (/\bhotels?\b|होटल/iu.test(place.name) || place.description === 'Mapped as hotel in OpenStreetMap.') return 'hotel';
+  return 'other';
+}
+async function districtDirectory(path,districtId,generation) {
+  const config = directories[path];
+  const isStay = path === 'stays';
   const districts = [...state.session.districts].sort((a,b) => a.district.localeCompare(b.district));
   const selected = districts.find(area => encodeURIComponent(area.district) === districtId);
-  const entries = (await api('/nepal?category=night')).filter(place => !place.demo && !place.district_guide);
+  const entries = (await api('/nepal?category=' + config.category)).filter(place => !place.demo && !place.district_guide);
   if (generation !== currentRender) return;
   const byDistrict = Map.groupBy(entries,place => place.district);
   const venues = selected ? byDistrict.get(selected.district) || [] : entries;
-  main.innerHTML = '<section class="page-banner"><h1>Clubs &amp; Pubs</h1><p>Browse clubs, pubs, bars and other nightlife listings across Nepal.</p>' +
+  const typeCounts = isStay ? Map.groupBy(venues,stayType) : null;
+  main.innerHTML = '<section class="page-banner"><h1>' + esc(config.title) + '</h1><p>' + esc(config.description) + '</p>' +
     '<div class="actions"><a class="outline" href="#explore">Nearby places</a>' +
     button(state.position ? 'Refresh my location' : 'Use my location for distances','night-location') + '</div></section>' +
     '<div class="nightlife-layout spacer"><section class="panel stack"><h2>District directory</h2>' +
-    '<p class="fine">77 districts &middot; ' + districts.filter(area => byDistrict.has(area.district)).length + ' with listed venues</p>' +
+    '<p class="fine">' + districts.length + ' districts &middot; ' + districts.filter(area => byDistrict.has(area.district)).length +
+    ' with listed ' + (isStay ? 'stays' : 'venues') + '</p>' +
     '<label for="night-district-search">Find a district</label><input id="night-district-search" class="standalone-input" type="search" placeholder="District or province">' +
     '<div id="night-district-list" class="night-district-list"></div></section>' +
     '<section class="stack" aria-labelledby="night-title"><div class="section-head"><div><h2 id="night-title">' +
     esc(selected?.district || 'All listed venues') + '</h2><p>' + (selected ? esc(selected.province) + ' &middot; ' : '') +
-    venues.length + (venues.length === 1 ? ' listing' : ' listings') + (state.position ? ' &middot; Straight-line distances' : '') +
+    venues.length.toLocaleString('en-NP') + (venues.length === 1 ? ' listing' : ' listings') + (state.position ? ' &middot; Straight-line distances' : '') +
     '</p></div></div>' + (venues.length ?
-      '<label for="night-venue-search">Find a venue</label><input id="night-venue-search" class="standalone-input" type="search" placeholder="Venue name, town or district">' +
-      '<div id="night-venues"></div>' :
-      '<p class="empty">No clubs or pubs are listed here yet.</p><div><a class="outline" href="https://www.google.com/maps/search/?' +
-      esc(new URLSearchParams({api:'1',query:'clubs and pubs in ' + (selected ? selected.district + ', ' : '') + 'Nepal'}).toString()) +
-      '" target="_blank" rel="noopener">Search nearby venues in Google Maps</a></div>') +
-    '<div>' + button('Suggest a club or pub','suggest-nightlife') + '</div>' +
-    '<p class="fine">Confirm hours with the venue before going. Map listings: <a class="text-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>.</p></section></div>';
+      '<div class="form form-grid"><label>' + esc(config.search) + '<input id="night-venue-search" type="search" placeholder="Name, town or district"></label>' +
+      (isStay ? select('Stay type','stay-type',[['','All stays'],...stayTypes.map(([key,label]) =>
+        [key,label + ' (' + (typeCounts.get(key)?.length ?? 0) + ')'])]) : '') + '</div>' +
+      '<p id="directory-result-count" class="fine" role="status"></p><div id="night-venues"></div><div>' + button('Show more','more-venues') + '</div>' :
+      '<p class="empty">No ' + esc(isStay ? 'stays' : 'clubs or pubs') + ' are listed here yet.</p><div><a class="outline" href="https://www.google.com/maps/search/?' +
+      esc(new URLSearchParams({api:'1',query:config.terms + ' in ' + (selected ? selected.district + ', ' : '') + 'Nepal'}).toString()) +
+      '" target="_blank" rel="noopener">Search in Google Maps</a></div>') +
+    '<div>' + button(config.suggest,'suggest-nightlife') + '</div>' +
+    '<p class="fine">' + (isStay ? 'Counts are Roamly listings, not a complete registry. Confirm availability and prices with the property. ' :
+      'Confirm hours with the venue before going. ') +
+    'Map listings: <a class="text-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>.</p></section></div>';
   const districtSearch = main.querySelector('#night-district-search');
   const directory = main.querySelector('#night-district-list');
   function drawDistricts() {
     const query = districtSearch.value.trim().toLowerCase();
     const matches = districts.filter(area => [area.district,area.province,area.name,area.aliases]
       .some(value => value?.toLowerCase().includes(query)));
-    directory.innerHTML = '<a href="#nightlife"' + (!selected ? ' aria-current="page"' : '') + '>All districts</a>' +
-      matches.map(area => '<a href="' + nightlifeLink(area.district) + '"' +
+    directory.innerHTML = '<a href="' + directoryLink(path) + '"' + (!selected ? ' aria-current="page"' : '') + '>All districts</a>' +
+      matches.map(area => '<a href="' + directoryLink(path,area.district) + '"' +
         (area === selected ? ' aria-current="page"' : '') + '>' + esc(area.district) +
         '<span>' + (byDistrict.get(area.district)?.length ?? 0) + '</span></a>').join('') +
       (matches.length ? '' : '<p class="fine">No districts match.</p>');
@@ -390,23 +414,44 @@ async function nightlifePage(districtId,generation) {
   const venueSearch = main.querySelector('#night-venue-search');
   if (venueSearch) {
     const results = main.querySelector('#night-venues');
+    const type = main.querySelector('[name="stay-type"]');
+    const more = findAction(main,'more-venues');
+    const count = main.querySelector('#directory-result-count');
+    const pageSize = 36;
+    let shown = 0;
+    let matches = [];
+    function showMore() {
+      const next = matches.slice(shown,shown + pageSize);
+      results.querySelector('.cards').insertAdjacentHTML('beforeend',next.map(card).join(''));
+      shown += next.length;
+      count.textContent = shown.toLocaleString('en-NP') + ' of ' + matches.length.toLocaleString('en-NP') + ' matching listings';
+      more.hidden = shown >= matches.length;
+    }
     function drawVenues() {
       const query = venueSearch.value.trim().toLowerCase();
-      const matches = venues.filter(place => [place.name,place.city,place.district].some(value => value.toLowerCase().includes(query)));
-      results.innerHTML = matches.length ? cards(matches) : '<p class="empty">No venues match that search.</p>';
+      matches = venues.filter(place => (!type?.value || stayType(place) === type.value) &&
+        [place.name,place.city,place.district].some(value => value.toLowerCase().includes(query)));
+      results.innerHTML = matches.length ? '<div class="cards"></div>' : '<p class="empty">No listings match these filters.</p>';
+      shown = 0;
+      count.textContent = '';
+      more.hidden = !matches.length;
+      if (matches.length) showMore();
     }
     venueSearch.oninput = drawVenues;
+    if (type) type.onchange = drawVenues;
+    action(more,showMore);
     drawVenues();
   }
   action(findAction(main,'night-location'),() => locate(false,false));
   action(findAction(main,'suggest-nightlife'),() => {
-    const suggest = () => suggestPlace(selected || state.area,true);
+    const suggest = () => suggestPlace(selected || state.area,config.category);
     if (needUser(suggest)) suggest();
   });
 }
 async function nepalPage(generation) {
   const districts = state.session.districts;
   const { province, district, category: chosenCategory, q } = nepalFilters;
+  const categoryDirectory = directoryPath(chosenCategory);
   const target = districts.find(area => area.district === district);
   const visibleDistricts = districts.filter(area => !province || area.province === province)
     .sort((a,b) => a.district.localeCompare(b.district));
@@ -446,7 +491,8 @@ async function nepalPage(generation) {
     '<div class="section-head spacer"><div><h2>Top places by category</h2><p role="status">' +
     picks.length + (picks.length === 1 ? ' listed place' : ' listed places') +
     ' · Editorial picks and mapped places' + (state.position ? ' · Distances are straight-line' : '') +
-    '</p></div>' + (chosenCategory === 'night' ? '<a class="outline" href="' + nightlifeLink(district) + '">Clubs &amp; Pubs directory</a>' : '') +
+    '</p></div>' + (categoryDirectory ? '<a class="outline" href="' + directoryLink(categoryDirectory,district) + '">' +
+      esc(directories[categoryDirectory].title) + ' directory</a>' : '') +
     (guide ? '<a class="outline" href="#place/' + guide.id + '">District guide</a>' : '') +
     '</div><div class="stack">' + topSections + '</div>' +
     (picks.length ? '<details class="panel spacer" id="all-nepal-places"><summary>All ' + picks.length + ' listed places</summary><div class="spacer"></div></details>' : '');
@@ -519,6 +565,7 @@ async function discoveryPage(page, generation) {
   const collection = !state.category && !state.query && featured?.name ?
     [...result.top,...result.rest].filter(place => place.category === featured.category).slice(0,4) : [];
   const filterTitle = state.category ? 'Top ' + (result.top.length || 'results') + ' · ' + category(state.category) : 'Top 5 Near You';
+  const categoryDirectory = directoryPath(state.category);
   main.innerHTML = '<section class="hero"><img class="hero-image" alt="" src="/images/stupa.webp"><div class="hero-copy"><span class="location-note">' + icon('pin') + esc(state.area.label) +
     '</span><h1>Find somewhere<br>worth going.</h1><p>Explore places, food, and things to do near you.</p><form class="search" role="search">' +
     icon('search') + '<input name="q" type="search" placeholder="Try momos, coffee, or a viewpoint" aria-label="Search nearby places" value="' +
@@ -530,7 +577,8 @@ async function discoveryPage(page, generation) {
       button('Use my location','first-location') + '</div>' : '') +
     '<nav class="categories" aria-label="Place categories">' + [['','All', '', ''],...state.session.categories].map(([key,label]) =>
       '<button type="button" data-category="' + esc(key) + '" aria-pressed="' + (state.category === key) + '">' + icon(key || 'explore') + esc(label) + '</button>').join('') +
-    '</nav>' + (state.category === 'night' ? '<div class="spacer"><a class="outline" href="#nightlife">Clubs &amp; Pubs in all 77 districts</a></div>' : '') +
+    '</nav>' + (categoryDirectory ? '<div class="spacer"><a class="outline" href="' + directoryLink(categoryDirectory) + '">' +
+      esc(directories[categoryDirectory].title) + ' in all 77 districts</a></div>' : '') +
     '<section aria-labelledby="top-title"><div class="section-head"><div><h2 id="top-title">' + esc(filterTitle) +
     '</h2><p>Within ' + state.radius + ' km · straight-line distance</p></div>' + (result.top.length < 5 ? expansion() : '') + '</div>' +
     (page === 'map' ? '<div id="map-view"></div>' : result.top.length ? cards(result.top) : '<p class="empty">No nearby places match these filters.</p>') +
@@ -581,8 +629,9 @@ async function placePage(id,generation) {
   }).join('');
   const slots = place.slots.filter(slot => slot.remaining > 0);
   const planned = tripStops().some(stop => Number(stop.id) === Number(id));
-  const back = place.category === 'night' ? nightlifeLink(place.district) : place.editorial_rank || place.osm_source ? '#nepal' : '#explore';
-  main.innerHTML = '<a class="text-link" href="' + back + '">' + (place.category === 'night' ? '← Clubs &amp; Pubs' : '← Back to Explore') +
+  const categoryDirectory = directoryPath(place.category);
+  const back = categoryDirectory ? directoryLink(categoryDirectory,place.district) : place.editorial_rank || place.osm_source ? '#nepal' : '#explore';
+  main.innerHTML = '<a class="text-link" href="' + back + '">← ' + (categoryDirectory ? esc(directories[categoryDirectory].title) : 'Back to Explore') +
     '</a><div class="spacer">' + placeArtwork(place,'detail-photo') + '</div>' +
     '<div class="detail-summary"><div class="row"><span class="badge">' + esc(category(place.category)) + '</span>' +
     (place.verified_at ? '<span class="badge">Verified place</span>' : '') +
@@ -685,16 +734,17 @@ function guestPage(title,description) {
   action(findAction(main,'sign-in'),() => signIn());
   action(findAction(main,'register'),() => authDialog(true));
 }
-function suggestPlace(area,nightlife = false) {
-  promptForm(nightlife ? 'Suggest a club or pub' : 'Suggest a public place',
+function suggestPlace(area,venueCategory = '') {
+  const path = directoryPath(venueCategory);
+  promptForm(path ? directories[path].suggest : 'Suggest a public place',
     input('Place name','name','text','','required') +
-    (nightlife ? '<p class="fine">Enter the venue’s exact map coordinates so it appears in the right district.</p>' :
+    (path ? '<p class="fine">Enter the property’s exact map coordinates so it appears in the right district.</p>' :
       select('Category','category',[['visit','Sightseeing'],['nature','Nature'],['activities','Activities']])) +
     input('City','city','text',area.name,'required') + input('Address','address','text','','required') +
-    '<div class="form-grid">' + input('Latitude','lat','number',nightlife ? '' : area.lat,'step="any" min="-90" max="90" required') +
-    input('Longitude','lon','number',nightlife ? '' : area.lon,'step="any" min="-180" max="180" required') + '</div>' +
+    '<div class="form-grid">' + input('Latitude','lat','number',path ? '' : area.lat,'step="any" min="-90" max="90" required') +
+    input('Longitude','lon','number',path ? '' : area.lon,'step="any" min="-180" max="180" required') + '</div>' +
     textarea('Description','description','',true) + input('Photo URL (optional)','photo','url'),'Send suggestion',async data => {
-      await api('/suggest',nightlife ? {...data,category:'night'} : data);
+      await api('/suggest',path ? {...data,category:venueCategory} : data);
       await render();
       toast('Suggestion sent for moderation.');
     });
@@ -820,7 +870,7 @@ export async function render() {
     }
     else if (page === 'explore' || page === 'map') await discoveryPage(page,generation);
     else if (page === 'nepal') await nepalPage(generation);
-    else if (page === 'nightlife') await nightlifePage(id,generation);
+    else if (page === 'nightlife' || page === 'stays') await districtDirectory(page,id,generation);
     else if (page === 'place' && /^\d+$/.test(id)) await placePage(id,generation);
     else if (page === 'saved') await savedPage(generation);
     else if (page === 'trip') await tripPage(() => generation === currentRender);

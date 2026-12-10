@@ -297,7 +297,7 @@ route('POST','/api/suggest', ctx => {
   const user = signed(ctx);
   throttle(ctx, 'suggest', 10, 600);
   const data = listing(ctx.body);
-  if (!['visit','nature','activities','night'].includes(data.category)) fail(400, 'Suggest a public place, outdoor attraction, or nightlife venue.');
+  if (!['visit','nature','activities','night','stay'].includes(data.category)) fail(400, 'Suggest a public place, activity, stay, or nightlife venue.');
   if (duplicate(data)) fail(409, 'A nearby listing already has this name.');
   return transaction(() => {
     const id = insertPlace({ ...data, bookable: 0 }, user.id, null, 'review');

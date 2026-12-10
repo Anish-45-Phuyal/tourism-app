@@ -38,6 +38,11 @@ illustrative and the demo cards and ratings are labeled.
 
 ## Try the main journeys
 
+- **Stays:** Open the Stays category and its district directory to view
+  accommodation in all 77 districts. Filter by lodge, resort, hotel,
+  guesthouse or homestay, or search by name. Counts represent Roamly's catalog
+  rather than all licensed or operating properties. See the [stay data sources](public/data/NEPAL-MAPPED-PLACES.md#stays).
+
 - **Clubs & Pubs:** Select the category in Explore, then open its national
   directory to browse all 77 districts or find a venue by name. Districts
   without catalog entries are labeled, and signed-in travelers can suggest

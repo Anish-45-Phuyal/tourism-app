@@ -22,3 +22,25 @@ assignment. It supplements nightlife with named bars, pubs, nightclubs and
 beer gardens from the same POI layers, without the five-per-district cap.
 It excludes source records already present in the general catalog and
 obvious non-nightlife names.
+
+## Stays
+
+The seven JSON files under `stays/` use the same snapshot, ODbL license and
+row format. They add named accommodation mapped as hotels, guesthouses,
+hostels, campsites, alpine huts, motels, chalets or resorts, without a
+five-per-district cap. Duplicate source records already in the general
+catalog were excluded. Mapped stay types and names are not proof of
+availability, licensing, classification or star rating.
+
+The stay migration separately adds three sourced properties in districts
+with no named stays in the selected mapped layers:
+
+- Terhathum: [Blue Heaven Guest House & Restaurant](https://np.near-place.com/blue-heaven-guest-house-restaurant-putali-bazar-myanglung).
+- Rolpa: [Rolpa Heritage Hotel](https://searchnepal.biz/listing/liwang/hotels/rolpa-heritage-hotel/),
+  also named in a [Government of Nepal project report](https://www.uwssp.gov.np/medias/SamiannualreportJulytoDec_2022_08_18_08_28_09.pdf).
+- Salyan: [Mama Restaurant and Lodge](https://www.nearif.com/business/mama-resturent-and-lodge).
+
+Roamly counts its published listings rather than estimating the number of
+operating properties. The official [Nepal Tourism Statistics 2025](https://tourism.gov.np/content/711/nepal-tourism-statistics-2025/)
+and [National Hotel and Restaurant Survey](https://microdata.nsonepal.gov.np/index.php/catalog/150)
+use different scopes; neither is a live directory of individual properties.

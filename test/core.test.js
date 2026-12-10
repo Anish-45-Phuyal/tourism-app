@@ -142,6 +142,13 @@ test('every district is present on the map and has its own discoverable guide', 
   assert.ok(nightlife.length > 175);
   assert.equal(new Set(nightlife.filter(place => place.osm_source).map(place => place.osm_source)).size,
     nightlife.filter(place => place.osm_source).length);
+  const stays = nationwidePlaces(places,{category:'stay'}).filter(place => !place.demo && !place.district_guide);
+  assert.equal(new Set(stays.map(place => place.district)).size,77);
+  assert.ok(stays.length > 4500);
+  for (const district of ['Terhathum','Rolpa','Salyan']) {
+    const stay = stays.find(place => place.district === district && !place.osm_source);
+    assert.equal(districtAt(stay.lat,stay.lon)?.district,district);
+  }
 });
 
 test('GPS distance stays separate from the requested route', () => {

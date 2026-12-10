@@ -240,6 +240,7 @@ details>summary{cursor:pointer;padding:8px 0;font-weight:750}
 html {scroll-padding-block:80px calc(70px + env(safe-area-inset-bottom))}
 .nightlife-layout {display:grid;gap:20px;align-items:start}
 .nightlife-layout > section {min-width:0}
+.nightlife-layout .cards {grid-template-columns:repeat(auto-fill,minmax(min(190px,100%),1fr))}
 .night-district-list {display:grid;gap:5px;max-height:20rem;overflow:auto}
 .night-district-list a {display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:8px;background:var(--ivory)}
 .night-district-list a:hover,.night-district-list a[aria-current="page"] {background:var(--sage);color:var(--forest)}
