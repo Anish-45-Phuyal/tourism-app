@@ -1,4 +1,4 @@
-const version = 'roamly-shell-v18';
+const version = 'roamly-shell-v19';
 const shell = ['/', '/styles.css', '/app.js', '/dashboard.js', '/distance.js', '/nepal-atlas.js', '/trip.js', '/trip-model.js',
   '/mountains.js', '/trail-catalog.js', '/data/nepal-peaks.json', '/data/nepal-districts.json', '/data/district-scenes.json',
   '/data/bhat-bhateni-branches.json', '/data/essentials-local.json', '/data/health-addresses.json',

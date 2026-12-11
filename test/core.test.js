@@ -4,7 +4,8 @@ import { after, test } from 'node:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { rank, openNow, areas } from '../discovery.js';
+import { rank, openNow, areas, distinctAttractions } from '../discovery.js';
+import { fashionAddresses } from '../fashion-catalog.js';
 import { directionsUrl, distance } from '../public/distance.js';
 import { newTotpSecret, passwordHash, totp, verifyPassword, verifyTotp } from '../auth.js';
 
@@ -17,6 +18,24 @@ await import('../scripts/seed.js');
 after(() => {
   db.close();
   rmSync(directory,{recursive:true,force:true});
+});
+
+test('fashion has sourced shops in every district and includes mapped footwear',async () => {
+  const addresses = await fashionAddresses();
+  const mapped = all("SELECT district,description FROM places WHERE category='fashion' AND osm_source<>''");
+  assert.equal(new Set([...addresses,...mapped].map(place => place.district)).size,77);
+  const sunsari = await fashionAddresses('Sunsari');
+  assert.ok(sunsari.length > 150 && sunsari.some(place => /fancy/i.test(place.name)));
+  assert.ok(sunsari.every(place => place.district === 'Sunsari' && place.source.startsWith('https://blog.esewa.com.np/assets/Koshi.pdf#page=')));
+  assert.ok(mapped.some(place => place.description === 'Mapped as shoe shop in OpenStreetMap.'));
+});
+
+test('nearby duplicate sightseeing and nature pins appear once without hiding distant destinations',() => {
+  const nature = {id:1,name:'Garden of Dreams',category:'nature',lat:27.71,lon:85.31,osm_source:'area/1',description:'Mapped as park in OpenStreetMap.'};
+  const duplicate = {...nature,id:2,category:'visit',lat:27.7101,osm_source:'point/1',description:'Mapped as attraction in OpenStreetMap.'};
+  const distant = {...duplicate,id:3,lat:28};
+  assert.deepEqual(distinctAttractions([duplicate,nature,distant]),[nature,distant]);
+  assert.deepEqual(distinctAttractions([{...duplicate,description:'Mapped as hindu in OpenStreetMap.'},nature]).map(place => place.category),['visit']);
 });
 function fail(status,message) {
   throw Object.assign(new Error(message),{status});

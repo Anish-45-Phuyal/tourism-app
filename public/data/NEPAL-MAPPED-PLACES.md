@@ -113,6 +113,22 @@ feature locations; check access to school and campus facilities locally.
 government publications, operators, and local business directories. These
 have individual source and map-search links instead of assumed coordinates.
 
+## Fashion
+
+`fashion-mapped/` adds named clothes shops, footwear stores and jewellers
+from the same Geofabrik Nepal POI layers (ODbL), without a per-district cap.
+Same-name nearby map records are deduplicated without collapsing branches
+in different locations. Existing mapped jewellers are shown under Fashion
+rather than duplicated under Markets.
+
+`fashion-addresses/` supplements those points with business names and
+localities from eSewa's region-wise merchant lists, including [Koshi](https://blog.esewa.com.np/assets/Koshi.pdf),
+[Madhesh](https://blog.esewa.com.np/assets/Madhesh.pdf), and
+[Karnali](https://blog.esewa.com.np/assets/Karnali.pdf). Each listing links
+to the source page and has no inferred coordinate or distance. Shop types
+are inferred from explicit terms in the business name; merchant records are
+not a complete fashion census or proof the shop is currently open.
+
 ## Mountains
 
 `nepal-peaks.json` contains named peaks from the natural point layer of

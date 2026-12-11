@@ -38,10 +38,34 @@ export function openNow(place, when = new Date()) {
   if (place.opens < place.closes) return time >= place.opens && time < place.closes;
   return time >= place.opens || time < place.closes;
 }
+
+export function distinctAttractions(places) {
+  const isCandidate = place => !place.demo && !place.district_guide &&
+    ['visit','nature'].includes(place.category);
+  const key = place => place.name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,'');
+  const groups = Map.groupBy(places.filter(isCandidate),key);
+  const hidden = new Set();
+  const priority = place => {
+    if (place.verified_at || place.editorial_rank) return 3;
+    if (/^Mapped as (?:hindu|buddhist|christian|muslim|sikh|museum|monument|memorial|artwork|castle|ruins)\b/i.test(place.description)) return 2;
+    return place.category === 'nature' ? 1 : 0;
+  };
+  for (const matches of groups.values()) {
+    const ordered = matches.toSorted((a,b) => priority(b)-priority(a) || a.id-b.id);
+    const kept = [];
+    for (const place of ordered) {
+      if (kept.some(other => other.category !== place.category &&
+          (place.osm_source || other.osm_source) && distance(place.lat,place.lon,other) <= 0.25)) hidden.add(place);
+      else kept.push(place);
+    }
+  }
+  return places.filter(place => !hidden.has(place));
+}
+
 export function rank(places, options) {
   const { lat, lon, radius, category, query, open, priorCount } = options;
   const search = query.trim().toLowerCase();
-  const matches = places.map(place => {
+  const matches = distinctAttractions(places).map(place => {
     const km = distance(lat, lon, place);
     const score = ((place.rating * place.review_count + 4.05 * priorCount) / (place.review_count + priorCount)) +
       Math.min(place.recent, 10) * 0.015 - km * 0.045 - (place.district_guide ? 0.7 : 0);

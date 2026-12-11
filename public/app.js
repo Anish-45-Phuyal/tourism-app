@@ -430,13 +430,24 @@ const directories = {
   essentials:{ category:'essentials',title:'Essentials',description:'Find Bhat-Bhateni branches, marts, groceries, pharmacies and everyday shops.',
     search:'Find an essential shop',terms:'supermarkets, marts and grocery shops',plural:'essential shops',suggest:'Suggest an essential shop' },
   healthcare:{ category:'health',title:'Healthcare',description:'Find listed hospitals and pharmacies by district.',
-    search:'Find a hospital or pharmacy',terms:'hospitals and pharmacies',plural:'healthcare facilities',suggest:'Suggest a healthcare facility' }
+    search:'Find a hospital or pharmacy',terms:'hospitals and pharmacies',plural:'healthcare facilities',suggest:'Suggest a healthcare facility' },
+  fashion:{ category:'fashion',title:'Fashion',description:'Find clothing and fancy shops, footwear, accessories and tailoring by district.',
+    search:'Find a fashion shop',terms:'clothing, fancy stores and fashion accessories',plural:'fashion shops',suggest:'Suggest a fashion shop' }
 };
 const directoryLink = (path,district,type) => '#' + path + (district || type ? '/' + encodeURIComponent(district || 'all') : '') +
   (type ? '/' + type : '');
 const directoryPath = category => Object.keys(directories).find(path => directories[path].category === category);
 const stayTypes = [['lodge','Lodges'],['resort','Resorts'],['hotel','Hotels'],['guest','Guesthouses & homestays'],['other','Other stays']];
 const foodTypes = [['hotel','Hotels listed for dining'],['eatery','Restaurants & other eateries']];
+const fashionTypes = [['clothes','Clothing & fancy stores'],['shoes','Footwear'],['accessories','Jewellery & accessories'],['tailor','Fabric & tailoring']];
+function fashionType(place) {
+  if (place.type) return place.type;
+  const text = place.name + ' ' + (place.description || '');
+  if (/shoes?|footwear|जूत्ता|जुत्ता|चप्पल/iu.test(text)) return 'shoes';
+  if (/jewell?e?r[sy]?|accessor|watch shop|handbags?|sunchandi|सुनचाँदी|ज्वेलर्स/iu.test(text)) return 'accessories';
+  if (/tailor|textile|fabric|सिलाइ|टेलर/iu.test(text)) return 'tailor';
+  return 'clothes';
+}
 const nightlifeTypes = [['club','Nightclubs & dance bars'],['pub','Pubs'],['bar','Bars & lounges'],['other','Other nightlife']];
 const nonVenueNames = new Set(['Pokhrel Wine and Liquor Shop','Asmita drug House','सामखुशी वाइन सेन्टर',
   'Sakura Apiary & Honey Product','Babu cold store','rijal store','manahari coldstore']);
@@ -460,6 +471,7 @@ export function placeTypeLabel(place) {
   if (place.category === 'stay') return ({lodge:'Lodge',resort:'Resort',hotel:'Hotel',guest:'Guesthouse or homestay',other:'Stay'})[stayType(place)];
   if (place.category === 'cafe') return /bakery/i.test(place.name + ' ' + place.description) ? 'Bakery' : 'Café';
   if (place.category === 'health') return ({hospital:'Hospital',pharmacy:'Pharmacy',other:'Healthcare'})[healthType(place)];
+  if (place.category === 'fashion') return ({clothes:'Clothing & fancy store',shoes:'Footwear',accessories:'Jewellery & accessories',tailor:'Fabric & tailoring'})[fashionType(place)];
   if (place.category === 'essentials' && essentialsType(place) === 'pharmacy') return 'Pharmacy';
   if (place.category === 'food' && foodType(place) === 'hotel') return 'Hotel dining';
   return category(place.category);
@@ -496,9 +508,9 @@ const venueKey = place => place.district + '|' + place.category + '|' +
 function directoryCard(place) {
   if (!place.officialBranch && !place.addressOnly) return card(place);
   const map = place.maps || 'https://www.google.com/maps/search/?' +
-    new URLSearchParams({api:'1',query:[...new Set([place.name,place.address,...(place.category === 'night' ? [place.city] : []),place.district,'Nepal'])].join(', ')});
+    new URLSearchParams({api:'1',query:[...new Set([place.name,place.address,place.city,place.district,'Nepal'].filter(Boolean))].join(', ')});
   return '<article class="card branch-card"><div class="card-content"><p class="fine">' +
-    (place.officialBranch ? 'Bhat-Bhateni store directory' : place.category === 'health' ? esc(placeTypeLabel(place)) + ' · address only' : 'Address listing') + '</p><h3>' +
+    (place.officialBranch ? 'Bhat-Bhateni store directory' : ['health','fashion'].includes(place.category) ? esc(placeTypeLabel(place)) + ' · address only' : 'Address listing') + '</p><h3>' +
     esc(place.name) + '</h3><p>' + esc(place.category === 'night' && !place.address.toLowerCase().includes(place.city.toLowerCase()) ?
       place.address + ', ' + place.city : place.address) + '</p><div class="actions spacer"><a class="outline" href="' +
     esc(map) + '" target="_blank" rel="noopener">Find on Google Maps</a><a class="text-link" href="' +
@@ -512,23 +524,25 @@ async function districtDirectory(path,districtId,generation,initialType) {
   const isEssentials = path === 'essentials';
   const isHealth = path === 'healthcare';
   const isNightlife = path === 'nightlife';
-  const types = isStay ? stayTypes : isFood ? foodTypes : isEssentials ? essentialsTypes : isHealth ? healthTypes : isNightlife ? nightlifeTypes : null;
-  const classify = isStay ? stayType : isEssentials ? essentialsType : isHealth ? healthType : isNightlife ? nightlifeType : foodType;
+  const isFashion = path === 'fashion';
+  const types = isStay ? stayTypes : isFood ? foodTypes : isEssentials ? essentialsTypes : isHealth ? healthTypes : isNightlife ? nightlifeTypes : isFashion ? fashionTypes : null;
+  const classify = isStay ? stayType : isEssentials ? essentialsType : isHealth ? healthType : isNightlife ? nightlifeType : isFashion ? fashionType : foodType;
   const selectedType = types?.some(([key]) => key === initialType) ? initialType : '';
   const districts = [...state.session.districts].sort((a,b) => a.district.localeCompare(b.district));
   const selected = districts.find(area => encodeURIComponent(area.district) === districtId);
-  const [places,scenes,branches,localShops,healthAddresses,nightlifeAddresses,sunsari] = await Promise.all([
+  const [places,scenes,branches,localShops,healthAddresses,nightlifeAddresses,sunsari,fashion] = await Promise.all([
     api('/nepal?category=' + config.category), selected ? districtScenes() : {},
     loadAddresses('bhat-bhateni-branches.json',isEssentials),loadAddresses('essentials-local.json',isEssentials),
     loadAddresses('health-addresses.json',isHealth),loadAddresses('nightlife-addresses.json',isNightlife),
-    loadAddresses('sunsari-addresses.json',!isNightlife && (!selected || selected.district === 'Sunsari'))
+    loadAddresses('sunsari-addresses.json',!isNightlife && (!selected || selected.district === 'Sunsari')),
+    isFashion ? api('/fashion-addresses') : []
   ]);
   const mapped = new Set(places.filter(place => !place.demo && !place.district_guide).map(venueKey));
   const entries = [
     ...branches.map(place => ({...place,officialBranch:true,city:place.address})),
     ...localShops.map(place => ({...place,addressOnly:true,city:place.address})),
     ...healthAddresses.map(place => ({...place,category:'health',addressOnly:true,city:place.address})),
-    ...[...nightlifeAddresses.map(place => ({...place,category:'night'})),...sunsari]
+    ...[...nightlifeAddresses.map(place => ({...place,category:'night'})),...sunsari,...fashion]
       .filter(place => place.category === config.category && !mapped.has(venueKey(place)))
       .map(place => ({...place,addressOnly:true})),
     ...places.filter(place => !place.demo && !place.district_guide &&
@@ -556,7 +570,7 @@ async function districtDirectory(path,districtId,generation,initialType) {
     venues.length.toLocaleString('en-NP') + (venues.length === 1 ? ' listing' : ' listings') + (state.position ? ' &middot; Straight-line distances' : '') +
     '</p></div></div>' + (isEssentials ? '<p class="fine">Bhat-Bhateni listings link to the <a class="text-link" href="https://www.bbsm.com.np/stores" target="_blank" rel="noopener">official store directory</a>. Upcoming branches are not counted.</p>' : '') + (venues.length ?
       '<div class="form form-grid"><label>' + esc(config.search) + '<input id="night-venue-search" type="search" placeholder="Name, town or district"></label>' +
-      (types ? select(isStay ? 'Stay type' : isEssentials ? 'Shop type' : isHealth ? 'Facility type' : isNightlife ? 'Venue type' : 'Dining type','directory-type',[['',isStay ? 'All stays' : isEssentials ? 'All essential shops' : isHealth ? 'All facilities' : isNightlife ? 'All venues' : 'All dining places'],...types.map(([key,label]) =>
+      (types ? select(isStay ? 'Stay type' : isEssentials || isFashion ? 'Shop type' : isHealth ? 'Facility type' : isNightlife ? 'Venue type' : 'Dining type','directory-type',[['',isStay ? 'All stays' : isEssentials ? 'All essential shops' : isFashion ? 'All fashion shops' : isHealth ? 'All facilities' : isNightlife ? 'All venues' : 'All dining places'],...types.map(([key,label]) =>
         [key,label + ' (' + (typeCounts.get(key)?.length ?? 0) + ')'])],selectedType) : '') + '</div>' +
       '<p id="directory-result-count" class="fine" role="status"></p><div id="night-venues"></div><div>' + button('Show more','more-venues') + '</div>' :
       '<p class="empty">No ' + esc(config.plural) + ' are listed here yet.</p><div><a class="outline" href="https://www.google.com/maps/search/?' +
@@ -626,12 +640,13 @@ async function nepalPage(generation) {
   const target = districts.find(area => area.district === district);
   const visibleDistricts = districts.filter(area => !province || area.province === province)
     .sort((a,b) => a.district.localeCompare(b.district));
-  const [entries,geometry,scenes,nightlife,sunsari] = await Promise.all([
+  const [entries,geometry,scenes,nightlife,sunsari,fashion] = await Promise.all([
     api('/nepal?' + new URLSearchParams(nepalFilters)),
     districtGeometry().catch(() => null),
     target ? districtScenes() : {},
     loadAddresses('nightlife-addresses.json',Boolean(target) && (!chosenCategory || chosenCategory === 'night')),
-    loadAddresses('sunsari-addresses.json',district === 'Sunsari')
+    loadAddresses('sunsari-addresses.json',district === 'Sunsari'),
+    target && (!chosenCategory || chosenCategory === 'fashion') ? api('/fashion-addresses?' + new URLSearchParams({district})) : []
   ]);
   if (generation !== currentRender) return;
   const picks = entries.filter(place => !place.district_guide && !place.demo);
@@ -639,7 +654,7 @@ async function nepalPage(generation) {
   const query = (q || '').trim().toLowerCase();
   const supplemental = [
     ...nightlife.map(place => ({...place,category:'night'})),
-    ...sunsari
+    ...sunsari,...fashion
   ].filter(place => place.district === district && (!chosenCategory || chosenCategory === place.category) &&
     [place.name,place.city,place.address,place.district].some(value => value.toLowerCase().includes(query)) &&
     !mapped.has(venueKey(place)))
@@ -758,8 +773,17 @@ async function nepalPage(generation) {
 async function discoveryPage(page, generation) {
   const params = new URLSearchParams({ lat:state.area.lat,lon:state.area.lon,radius:state.radius,category:state.category,q:state.query,open:state.open ? 1 : 0,area:state.area.name });
   const [result,scenes] = await Promise.all([api('/discover?' + params),districtScenes()]);
+  const district = state.area.district || result.district;
+  const showFashionAddresses = state.category === 'fashion' && !state.open && Boolean(district);
+  const [fashion,sunsari] = showFashionAddresses ? await Promise.all([
+    api('/fashion-addresses?' + new URLSearchParams({district})),loadAddresses('sunsari-addresses.json',district === 'Sunsari')
+  ]) : [[],[]];
   if (generation !== currentRender) return;
   const display = [...result.top,...result.rest,...result.sponsored];
+  const displayedNames = new Set(display.map(venueKey));
+  const query = state.query.toLowerCase();
+  const districtFashion = [...fashion,...sunsari].filter(place => place.category === 'fashion' && place.district === district &&
+    !displayedNames.has(venueKey(place)) && [place.name,place.city,place.address].some(value => value.toLowerCase().includes(query)));
   const featured = state.session.featured;
   const collection = !state.category && !state.query && featured?.name ?
     [...result.top,...result.rest].filter(place => place.category === featured.category).slice(0,4) : [];
@@ -777,7 +801,10 @@ async function discoveryPage(page, generation) {
       button('Use my location','first-location') + '</div>' : '') +
     '<nav class="categories" aria-label="Place categories">' + [['','All', '', ''],...state.session.categories].map(([key,label]) =>
       '<button type="button" data-category="' + esc(key) + '" aria-pressed="' + (state.category === key) + '">' + icon(key || 'explore') + esc(label) + '</button>').join('') +
-    '</nav>' + (categoryDirectory ? '<div class="spacer"><a class="outline" href="' + directoryLink(categoryDirectory) + '">' +
+    '</nav>' + (categoryDirectory ? '<div class="actions spacer">' +
+      (district ? '<a class="outline" href="' + directoryLink(categoryDirectory,district) + '">' +
+      esc(directories[categoryDirectory].title + ' in ' + district) + '</a>' : '') +
+      '<a class="outline" href="' + directoryLink(categoryDirectory) + '">' +
       esc(directories[categoryDirectory].title) + ' in all 77 districts</a></div>' : '') +
     '<section aria-labelledby="top-title"><div class="section-head"><div><h2 id="top-title">' + esc(filterTitle) +
     '</h2><p>Within ' + state.radius + ' km · straight-line distance</p></div>' + (result.top.length < 5 ? expansion() : '') + '</div>' +
@@ -790,7 +817,11 @@ async function discoveryPage(page, generation) {
       '<p class="empty">No places match these filters. Expand the radius or change the area.</p>') :
       (result.rest.length ? '<section class="spacer"><div class="section-head"><h2>More nearby</h2></div>' + cards(result.rest) + '</section>' : '') +
       (collection.length ? '<section class="spacer"><div class="section-head"><h2>' + esc(featured.name) + '</h2></div>' + cards(collection) + '</section>' : '') +
-      (result.sponsored.length ? '<section class="spacer"><div class="section-head"><h2>Sponsored</h2></div>' + cards(result.sponsored) + '</section>' : ''));
+      (result.sponsored.length ? '<section class="spacer"><div class="section-head"><h2>Sponsored</h2></div>' + cards(result.sponsored) + '</section>' : '')) +
+    (districtFashion.length ? '<section class="spacer"><div class="section-head"><div><h2>More fashion shops in ' + esc(district) +
+    '</h2><p>Address listings · not filtered by distance</p></div><a class="outline" href="' + directoryLink('fashion',district) +
+    '">See all district shops</a></div><div class="cards">' + districtFashion.slice(0,12).map(place =>
+      directoryCard({...place,addressOnly:true})).join('') + '</div></section>' : '');
   if (page === 'map') mapJourney(main.querySelector('#map-journey'),display.slice(0,80),() => generation === currentRender);
   const categoryBar = main.querySelector('.categories');
   const activeCategory = categoryBar.querySelector('[aria-pressed=true]');

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { districtAreas } from './nepal.js';
 import { distance } from './public/distance.js';
+import { distinctAttractions } from './discovery.js';
 
 const shapes = JSON.parse(readFileSync(new URL('./public/data/nepal-districts.json',import.meta.url),'utf8'));
 const centers = new Map(districtAreas.map(area => [area.district,area]));
@@ -37,7 +38,7 @@ export function districtAt(lat,lon) {
 export function nationwidePlaces(places,{ province = '',district = '',category = '',query = '' } = {}) {
   const search = query.trim().toLowerCase();
   const matched = [];
-  for (const place of places) {
+  for (const place of distinctAttractions(places)) {
     const area = centers.get(place.district) || districtAt(place.lat,place.lon);
     const region = area?.province || place.province;
     const districtName = area?.district || place.district || '';

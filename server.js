@@ -8,6 +8,7 @@ import { provinces } from './nepal.js';
 import { districtAt, nepalDistricts, nationwidePlaces } from './nepal-map.js';
 import { availableSlots, createPayment, receiveSandboxWebhook, sandboxEnabled, simulate } from './payments.js';
 import { routedJourney } from './trip-routing.js';
+import { fashionAddresses } from './fashion-catalog.js';
 
 const activeCategories = () => {
   const configured = JSON.parse(setting('categories') || 'null') || categories;
@@ -216,6 +217,7 @@ route('GET','/api/nepal', ctx => {
     query:str(ctx.url.searchParams.get('q'),120)
   });
 });
+route('GET','/api/fashion-addresses', ctx => fashionAddresses(str(ctx.url.searchParams.get('district'),70)));
 function nearbyResults(places, category) {
   const sorted = places.sort((a,b) => a.km - b.km || a.id - b.id);
   const healthcareSources = new Set(sorted.filter(place => place.category === 'health' && place.osm_source).map(place => place.osm_source));
@@ -367,7 +369,7 @@ route('POST','/api/suggest', ctx => {
   const user = signed(ctx);
   throttle(ctx, 'suggest', 10, 600);
   const data = listing(ctx.body);
-  if (!['visit','nature','activities','night','stay','cafe','food','essentials','health'].includes(data.category)) fail(400, 'Choose a supported category for the place suggestion.');
+  if (!['visit','nature','activities','night','stay','cafe','food','essentials','health','fashion','shops'].includes(data.category)) fail(400, 'Choose a supported category for the place suggestion.');
   if (duplicate(data)) fail(409, 'A nearby listing already has this name.');
   return transaction(() => {
     const id = insertPlace({ ...data, bookable: 0 }, user.id, null, 'review');
