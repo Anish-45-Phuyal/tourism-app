@@ -500,15 +500,16 @@ async function districtDirectory(path,districtId,generation,initialType) {
     if (!response.ok) throw new Error('Directory addresses are unavailable.');
     return response.json();
   }
-  const [places,scenes,branches,localShops,healthAddresses] = await Promise.all([
+  const [places,scenes,branches,localShops,healthAddresses,nightlifeAddresses] = await Promise.all([
     api('/nepal?category=' + config.category), selected ? districtScenes() : {},
     loadAddresses('bhat-bhateni-branches.json',isEssentials),loadAddresses('essentials-local.json',isEssentials),
-    loadAddresses('health-addresses.json',isHealth)
+    loadAddresses('health-addresses.json',isHealth),loadAddresses('nightlife-addresses.json',path === 'nightlife')
   ]);
   const entries = [
     ...branches.map(place => ({...place,officialBranch:true,city:place.address})),
     ...localShops.map(place => ({...place,addressOnly:true,city:place.address})),
     ...healthAddresses.map(place => ({...place,category:'health',addressOnly:true,city:place.address})),
+    ...nightlifeAddresses.map(place => ({...place,category:'night',addressOnly:true})),
     ...places.filter(place => !place.demo && !place.district_guide &&
       (!isEssentials || !/^(?:bhat[\s-]*bhateni|भाट[\s-]*भटेनी)(?:\s|$)/iu.test(place.name)))
   ];

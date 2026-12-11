@@ -1,7 +1,8 @@
-const version = 'roamly-shell-v15';
+const version = 'roamly-shell-v16';
 const shell = ['/', '/styles.css', '/app.js', '/dashboard.js', '/distance.js', '/nepal-atlas.js', '/trip.js', '/trip-model.js',
   '/mountains.js', '/trail-catalog.js', '/data/nepal-peaks.json', '/data/nepal-districts.json', '/data/district-scenes.json',
   '/data/bhat-bhateni-branches.json', '/data/essentials-local.json', '/data/health-addresses.json',
+  '/data/nightlife-addresses.json',
   '/brand/icon.svg', '/app.webmanifest', '/images/trail.webp'];
 self.addEventListener('install', event => event.waitUntil(caches.open(version).then(cache => cache.addAll(shell))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys =>

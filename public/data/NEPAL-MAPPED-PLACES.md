@@ -94,6 +94,12 @@ guessing coordinates.
 not covered by the selected OpenStreetMap shop layers. Each entry links to
 its source. These are address-based listings rather than verified pins.
 
+## Sunsari nightlife
+
+`nightlife-addresses.json` supplements the mapped Clubs & Pubs directory
+with sourced addresses in Dharan and Itahari. The cards link to their sources
+and to Google Maps search rather than showing unverified pins or distances.
+
 ## Mountains
 
 `nepal-peaks.json` contains named peaks from the natural point layer of
