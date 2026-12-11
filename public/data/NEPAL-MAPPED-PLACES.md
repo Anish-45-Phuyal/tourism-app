@@ -102,6 +102,17 @@ POI layers. Each row has its own source, with operator websites preferred
 where available. Cards show Google Maps search links rather than unverified
 pins or distances. This is not a licensing or operating-status registry.
 
+## Sunsari district
+
+`sunsari-mapped.json` adds named public attractions and sports facilities
+from the same Geofabrik point and area POI layers, excluding records already
+in the catalog, private addresses, and non-destinations. Pins are approximate
+feature locations; check access to school and campus facilities locally.
+
+`sunsari-addresses.json` adds sourced district listings from tourism and
+government publications, operators, and local business directories. These
+have individual source and map-search links instead of assumed coordinates.
+
 ## Mountains
 
 `nepal-peaks.json` contains named peaks from the natural point layer of

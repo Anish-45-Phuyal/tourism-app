@@ -393,6 +393,7 @@ function expansion() {
   return '<button class="outline expand-search" type="button">Expand search to ' + next + ' km ' + icon('arrow') + '</button>';
 }
 let nepalFilters = {};
+let lastRouteHash;
 let nepalMapPlaces = false;
 let districtScenesRequest;
 export function districtScenes() {
@@ -467,6 +468,7 @@ const essentialsTypes = [['bhat','Bhat-Bhateni'],['mart','Supermarkets & marts']
   ['pharmacy','Pharmacies'],['other','Other everyday shops']];
 const hotelName = name => /\bhotels?\b|होटल|होटेल/iu.test(name);
 function stayType(place) {
+  if (place.addressOnly && place.type) return place.type;
   if (/\bresorts?\b|रिसोर्ट|रिजोर्ट/iu.test(place.name) || /^(?:A|Mapped as) resort\b/i.test(place.description)) return 'resort';
   if (/\blodges?\b|लज/iu.test(place.name)) return 'lodge';
   if (/\b(guest\s*house|home\s*stay)s?\b|होमस्टे|गेस्ट हाउस/iu.test(place.name) ||
@@ -483,6 +485,14 @@ function essentialsType(place) {
   if (/^Mapped as (convenience|general|greengrocer|butcher|beverages)\b|\b(?:grocery|groceries|kirana)\b|किराना/iu.test(place.description + ' ' + place.name)) return 'grocery';
   return 'other';
 }
+async function loadAddresses(file,enabled) {
+  if (!enabled) return [];
+  const response = await fetch('/data/' + file);
+  if (!response.ok) throw new Error('Directory addresses are unavailable.');
+  return response.json();
+}
+const venueKey = place => place.district + '|' + place.category + '|' +
+  place.name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,'');
 function directoryCard(place) {
   if (!place.officialBranch && !place.addressOnly) return card(place);
   const map = place.maps || 'https://www.google.com/maps/search/?' +
@@ -504,27 +514,23 @@ async function districtDirectory(path,districtId,generation,initialType) {
   const isNightlife = path === 'nightlife';
   const types = isStay ? stayTypes : isFood ? foodTypes : isEssentials ? essentialsTypes : isHealth ? healthTypes : isNightlife ? nightlifeTypes : null;
   const classify = isStay ? stayType : isEssentials ? essentialsType : isHealth ? healthType : isNightlife ? nightlifeType : foodType;
-  const venueKey = place => place.district + '|' + place.name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,'');
   const selectedType = types?.some(([key]) => key === initialType) ? initialType : '';
   const districts = [...state.session.districts].sort((a,b) => a.district.localeCompare(b.district));
   const selected = districts.find(area => encodeURIComponent(area.district) === districtId);
-  async function loadAddresses(file,enabled) {
-    if (!enabled) return [];
-    const response = await fetch('/data/' + file);
-    if (!response.ok) throw new Error('Directory addresses are unavailable.');
-    return response.json();
-  }
-  const [places,scenes,branches,localShops,healthAddresses,nightlifeAddresses] = await Promise.all([
+  const [places,scenes,branches,localShops,healthAddresses,nightlifeAddresses,sunsari] = await Promise.all([
     api('/nepal?category=' + config.category), selected ? districtScenes() : {},
     loadAddresses('bhat-bhateni-branches.json',isEssentials),loadAddresses('essentials-local.json',isEssentials),
-    loadAddresses('health-addresses.json',isHealth),loadAddresses('nightlife-addresses.json',isNightlife)
+    loadAddresses('health-addresses.json',isHealth),loadAddresses('nightlife-addresses.json',isNightlife),
+    loadAddresses('sunsari-addresses.json',!isNightlife && (!selected || selected.district === 'Sunsari'))
   ]);
-  const mappedNightlife = new Set(isNightlife ? places.filter(place => !place.demo && !place.district_guide).map(venueKey) : []);
+  const mapped = new Set(places.filter(place => !place.demo && !place.district_guide).map(venueKey));
   const entries = [
     ...branches.map(place => ({...place,officialBranch:true,city:place.address})),
     ...localShops.map(place => ({...place,addressOnly:true,city:place.address})),
     ...healthAddresses.map(place => ({...place,category:'health',addressOnly:true,city:place.address})),
-    ...nightlifeAddresses.filter(place => !mappedNightlife.has(venueKey(place))).map(place => ({...place,category:'night',addressOnly:true})),
+    ...[...nightlifeAddresses.map(place => ({...place,category:'night'})),...sunsari]
+      .filter(place => place.category === config.category && !mapped.has(venueKey(place)))
+      .map(place => ({...place,addressOnly:true})),
     ...places.filter(place => !place.demo && !place.district_guide &&
       (!isNightlife || !place.osm_source || !nonVenueNames.has(place.name)) &&
       (!isEssentials || !/^(?:bhat[\s-]*bhateni|भाट[\s-]*भटेनी)(?:\s|$)/iu.test(place.name)))
@@ -536,6 +542,7 @@ async function districtDirectory(path,districtId,generation,initialType) {
   main.innerHTML = districtBanner(scenes[selected?.district],config.title,selected ?
     selected.district + ' · ' + selected.province : config.description,
     '<div class="actions spacer"><a class="outline" href="#explore">Nearby places</a>' +
+    (selected ? '<a class="outline" href="#nepal/' + encodeURIComponent(selected.district) + '">All district categories</a>' : '') +
     (isFood ? '<a class="outline" href="' + directoryLink('stays',selected?.district,'hotel') + '">Hotels for overnight stays</a>' : '') +
     (isEssentials ? '<a class="outline" href="' + directoryLink('essentials',undefined,'bhat') + '">All Bhat-Bhateni branches</a>' : '') +
     button(state.position ? 'Refresh my location' : 'Use my location for distances','night-location') + '</div>') +
@@ -619,18 +626,37 @@ async function nepalPage(generation) {
   const target = districts.find(area => area.district === district);
   const visibleDistricts = districts.filter(area => !province || area.province === province)
     .sort((a,b) => a.district.localeCompare(b.district));
-  const [entries,geometry,scenes] = await Promise.all([
+  const [entries,geometry,scenes,nightlife,sunsari] = await Promise.all([
     api('/nepal?' + new URLSearchParams(nepalFilters)),
     districtGeometry().catch(() => null),
-    target ? districtScenes() : {}
+    target ? districtScenes() : {},
+    loadAddresses('nightlife-addresses.json',Boolean(target) && (!chosenCategory || chosenCategory === 'night')),
+    loadAddresses('sunsari-addresses.json',district === 'Sunsari')
   ]);
   if (generation !== currentRender) return;
   const picks = entries.filter(place => !place.district_guide && !place.demo);
+  const mapped = new Set(picks.map(venueKey));
+  const query = (q || '').trim().toLowerCase();
+  const supplemental = [
+    ...nightlife.map(place => ({...place,category:'night'})),
+    ...sunsari
+  ].filter(place => place.district === district && (!chosenCategory || chosenCategory === place.category) &&
+    [place.name,place.city,place.address,place.district].some(value => value.toLowerCase().includes(query)) &&
+    !mapped.has(venueKey(place)))
+    .map(place => ({...place,addressOnly:true}));
+  const districtEntries = [...picks,...supplemental];
+  const categoryGroups = Map.groupBy(districtEntries,place => place.category);
   const guide = target && entries.find(place => place.district_guide);
   const topSections = state.session.categories.filter(([key]) => !chosenCategory || key === chosenCategory).map(([key,label]) => {
-    const matching = picks.filter(place => place.category === key);
-    return '<section class="stack atlas-category"><h2>Top ' + esc(label) + '</h2>' +
-      (matching.length ? cards(matching.slice(0,5)) : '<p class="muted">No named places are listed in this category for the selected filters.</p>') +
+    const matching = categoryGroups.get(key) || [];
+    const directory = directoryPath(key);
+    return '<section class="stack atlas-category" id="atlas-category-' + esc(key) + '"><div class="section-head"><h2>' +
+      (target ? esc(label) + ' (' + matching.length + ')' : 'Top ' + esc(label)) + '</h2>' +
+      (target && directory ? '<a class="text-link" href="' + directoryLink(directory,district) + '">Open directory</a>' : '') +
+      '</div>' + (matching.length ? '<div class="cards">' + matching.slice(0,5).map(directoryCard).join('') + '</div>' :
+        '<p class="muted">No named places are listed in this category for the selected filters.</p>') +
+      (target && matching.length > 5 ? '<details class="panel" data-atlas-category="' + esc(key) + '"><summary>Show ' +
+        (matching.length - 5) + ' more ' + esc(label.toLowerCase()) + '</summary><div class="spacer"></div></details>' : '') +
       '</section>';
   }).join('');
   main.innerHTML = (target ? districtBanner(scenes[target.district],target.district,target.province,
@@ -655,14 +681,20 @@ async function nepalPage(generation) {
     '<p class="fine">District colours indicate provinces. Place pins follow the selected filters. Boundaries are simplified for orientation. ' +
     '<a class="text-link" href="https://github.com/mesaugat/geoJSON-Nepal" target="_blank" rel="noopener">Boundary data</a> · ' +
     '<a class="text-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p></section>' +
-    '<div class="section-head spacer"><div><h2>Top places by category</h2><p role="status">' +
-    picks.length + (picks.length === 1 ? ' listed place' : ' listed places') +
-    ' · Editorial picks and mapped places' + (state.position ? ' · Distances are straight-line' : '') +
+    '<div class="section-head spacer"><div><h2>' + (target ? 'Explore ' + esc(district) + ' by category' : 'Top places by category') + '</h2><p role="status">' +
+    districtEntries.length + (districtEntries.length === 1 ? ' listed place' : ' listed places') +
+    (supplemental.length ? ' · ' + supplemental.length + ' address-only' : '') + (state.position ? ' · Distances are straight-line' : '') +
     '</p></div>' + (categoryDirectory ? '<a class="outline" href="' + directoryLink(categoryDirectory,district) + '">' +
       esc(directories[categoryDirectory].title) + ' directory</a>' : '') +
     (guide ? '<a class="outline" href="#place/' + guide.id + '">District guide</a>' : '') +
     '</div><div class="stack">' + topSections + '</div>' +
-    (picks.length ? '<details class="panel spacer" id="all-nepal-places"><summary>All ' + picks.length + ' listed places</summary><div class="spacer"></div></details>' : '');
+    (!target && picks.length ? '<details class="panel spacer" id="all-nepal-places"><summary>All ' + picks.length + ' listed places</summary><div class="spacer"></div></details>' : '');
+  for (const section of main.querySelectorAll('[data-atlas-category]')) section.ontoggle = () => {
+    const results = section.lastElementChild;
+    if (section.open && !results.childElementCount) {
+      results.innerHTML = '<div class="cards">' + categoryGroups.get(section.dataset.atlasCategory).slice(5).map(directoryCard).join('') + '</div>';
+    }
+  };
   const allPlaces = main.querySelector('#all-nepal-places');
   if (allPlaces) allPlaces.ontoggle = () => {
     const results = allPlaces.querySelector('div');
@@ -1029,6 +1061,8 @@ async function paymentPage(id,generation) {
 }
 export async function render() {
   const generation = ++currentRender;
+  const routeChanged = lastRouteHash !== location.hash;
+  lastRouteHash = location.hash;
   const [page,id,type] = (location.hash.slice(1) || (state.session.user ? 'explore' : 'welcome')).split('/');
   nav(page);
   try {
@@ -1037,7 +1071,13 @@ export async function render() {
       else welcomePage();
     }
     else if (page === 'explore' || page === 'map') await discoveryPage(page,generation);
-    else if (page === 'nepal') await nepalPage(generation);
+    else if (page === 'nepal') {
+      const selected = id && state.session.districts.find(area => encodeURIComponent(area.district) === id);
+      if (selected && routeChanged) {
+        nepalFilters = {district:selected.district,province:selected.province};
+      }
+      await nepalPage(generation);
+    }
     else if (page === 'mountains') await mountainPage(id,() => generation === currentRender);
     else if (Object.hasOwn(directories,page)) await districtDirectory(page,id,generation,type);
     else if (page === 'place' && /^\d+$/.test(id)) await placePage(id,generation);
