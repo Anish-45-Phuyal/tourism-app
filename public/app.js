@@ -436,6 +436,17 @@ const directoryLink = (path,district,type) => '#' + path + (district || type ? '
 const directoryPath = category => Object.keys(directories).find(path => directories[path].category === category);
 const stayTypes = [['lodge','Lodges'],['resort','Resorts'],['hotel','Hotels'],['guest','Guesthouses & homestays'],['other','Other stays']];
 const foodTypes = [['hotel','Hotels listed for dining'],['eatery','Restaurants & other eateries']];
+const nightlifeTypes = [['club','Nightclubs & dance bars'],['pub','Pubs'],['bar','Bars & lounges'],['other','Other nightlife']];
+const nonVenueNames = new Set(['Pokhrel Wine and Liquor Shop','Asmita drug House','सामखुशी वाइन सेन्टर',
+  'Sakura Apiary & Honey Product','Babu cold store','rijal store','manahari coldstore']);
+function nightlifeType(place) {
+  if (place.type) return place.type;
+  const feature = /^Mapped as (nightclub|pub|bar|biergarten)\b/i.exec(place.description || '')?.[1];
+  if (feature === 'nightclub' || /\b(?:night\s*club|dance bar|club k|club catwalk)\b|नृत्य बार/iu.test(place.name)) return 'club';
+  if (feature === 'pub' || /\bpub\b|पब/iu.test(place.name)) return 'pub';
+  if (feature === 'bar' || feature === 'biergarten' || /\b(?:bar|lounge)\b|बार|लाउन्ज/iu.test(place.name)) return 'bar';
+  return 'other';
+}
 const healthTypes = [['hospital','Hospitals'],['pharmacy','Pharmacies'],['other','Other healthcare']];
 function healthType(place) {
   if (place.type) return place.type;
@@ -475,10 +486,11 @@ function essentialsType(place) {
 function directoryCard(place) {
   if (!place.officialBranch && !place.addressOnly) return card(place);
   const map = place.maps || 'https://www.google.com/maps/search/?' +
-    new URLSearchParams({api:'1',query:[place.name,place.address,place.district,'Nepal'].join(', ')});
+    new URLSearchParams({api:'1',query:[...new Set([place.name,place.address,...(place.category === 'night' ? [place.city] : []),place.district,'Nepal'])].join(', ')});
   return '<article class="card branch-card"><div class="card-content"><p class="fine">' +
     (place.officialBranch ? 'Bhat-Bhateni store directory' : place.category === 'health' ? esc(placeTypeLabel(place)) + ' · address only' : 'Address listing') + '</p><h3>' +
-    esc(place.name) + '</h3><p>' + esc(place.address) + '</p><div class="actions spacer"><a class="outline" href="' +
+    esc(place.name) + '</h3><p>' + esc(place.category === 'night' && !place.address.toLowerCase().includes(place.city.toLowerCase()) ?
+      place.address + ', ' + place.city : place.address) + '</p><div class="actions spacer"><a class="outline" href="' +
     esc(map) + '" target="_blank" rel="noopener">Find on Google Maps</a><a class="text-link" href="' +
     esc(place.source) + '" target="_blank" rel="noopener">' + (place.officialBranch ? 'Official branch page' : 'Listing source') +
     '</a></div></div></article>';
@@ -489,8 +501,10 @@ async function districtDirectory(path,districtId,generation,initialType) {
   const isFood = path === 'food';
   const isEssentials = path === 'essentials';
   const isHealth = path === 'healthcare';
-  const types = isStay ? stayTypes : isFood ? foodTypes : isEssentials ? essentialsTypes : isHealth ? healthTypes : null;
-  const classify = isStay ? stayType : isEssentials ? essentialsType : isHealth ? healthType : foodType;
+  const isNightlife = path === 'nightlife';
+  const types = isStay ? stayTypes : isFood ? foodTypes : isEssentials ? essentialsTypes : isHealth ? healthTypes : isNightlife ? nightlifeTypes : null;
+  const classify = isStay ? stayType : isEssentials ? essentialsType : isHealth ? healthType : isNightlife ? nightlifeType : foodType;
+  const venueKey = place => place.district + '|' + place.name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,'');
   const selectedType = types?.some(([key]) => key === initialType) ? initialType : '';
   const districts = [...state.session.districts].sort((a,b) => a.district.localeCompare(b.district));
   const selected = districts.find(area => encodeURIComponent(area.district) === districtId);
@@ -503,14 +517,16 @@ async function districtDirectory(path,districtId,generation,initialType) {
   const [places,scenes,branches,localShops,healthAddresses,nightlifeAddresses] = await Promise.all([
     api('/nepal?category=' + config.category), selected ? districtScenes() : {},
     loadAddresses('bhat-bhateni-branches.json',isEssentials),loadAddresses('essentials-local.json',isEssentials),
-    loadAddresses('health-addresses.json',isHealth),loadAddresses('nightlife-addresses.json',path === 'nightlife')
+    loadAddresses('health-addresses.json',isHealth),loadAddresses('nightlife-addresses.json',isNightlife)
   ]);
+  const mappedNightlife = new Set(isNightlife ? places.filter(place => !place.demo && !place.district_guide).map(venueKey) : []);
   const entries = [
     ...branches.map(place => ({...place,officialBranch:true,city:place.address})),
     ...localShops.map(place => ({...place,addressOnly:true,city:place.address})),
     ...healthAddresses.map(place => ({...place,category:'health',addressOnly:true,city:place.address})),
-    ...nightlifeAddresses.map(place => ({...place,category:'night',addressOnly:true})),
+    ...nightlifeAddresses.filter(place => !mappedNightlife.has(venueKey(place))).map(place => ({...place,category:'night',addressOnly:true})),
     ...places.filter(place => !place.demo && !place.district_guide &&
+      (!isNightlife || !place.osm_source || !nonVenueNames.has(place.name)) &&
       (!isEssentials || !/^(?:bhat[\s-]*bhateni|भाट[\s-]*भटेनी)(?:\s|$)/iu.test(place.name)))
   ];
   if (generation !== currentRender) return;
@@ -533,7 +549,7 @@ async function districtDirectory(path,districtId,generation,initialType) {
     venues.length.toLocaleString('en-NP') + (venues.length === 1 ? ' listing' : ' listings') + (state.position ? ' &middot; Straight-line distances' : '') +
     '</p></div></div>' + (isEssentials ? '<p class="fine">Bhat-Bhateni listings link to the <a class="text-link" href="https://www.bbsm.com.np/stores" target="_blank" rel="noopener">official store directory</a>. Upcoming branches are not counted.</p>' : '') + (venues.length ?
       '<div class="form form-grid"><label>' + esc(config.search) + '<input id="night-venue-search" type="search" placeholder="Name, town or district"></label>' +
-      (types ? select(isStay ? 'Stay type' : isEssentials ? 'Shop type' : isHealth ? 'Facility type' : 'Dining type','directory-type',[['',isStay ? 'All stays' : isEssentials ? 'All essential shops' : isHealth ? 'All facilities' : 'All dining places'],...types.map(([key,label]) =>
+      (types ? select(isStay ? 'Stay type' : isEssentials ? 'Shop type' : isHealth ? 'Facility type' : isNightlife ? 'Venue type' : 'Dining type','directory-type',[['',isStay ? 'All stays' : isEssentials ? 'All essential shops' : isHealth ? 'All facilities' : isNightlife ? 'All venues' : 'All dining places'],...types.map(([key,label]) =>
         [key,label + ' (' + (typeCounts.get(key)?.length ?? 0) + ')'])],selectedType) : '') + '</div>' +
       '<p id="directory-result-count" class="fine" role="status"></p><div id="night-venues"></div><div>' + button('Show more','more-venues') + '</div>' :
       '<p class="empty">No ' + esc(config.plural) + ' are listed here yet.</p><div><a class="outline" href="https://www.google.com/maps/search/?' +
@@ -578,7 +594,7 @@ async function districtDirectory(path,districtId,generation,initialType) {
     function drawVenues() {
       const query = venueSearch.value.trim().toLowerCase();
       matches = venues.filter(place => (!type?.value || classify(place) === type.value) &&
-        [place.name,place.city,place.district].some(value => value.toLowerCase().includes(query)));
+        [place.name,place.city,place.district,place.address].some(value => value?.toLowerCase().includes(query)));
       results.innerHTML = matches.length ? '<div class="cards"></div>' : '<p class="empty">No listings match these filters.</p>';
       shown = 0;
       count.textContent = '';
