@@ -129,6 +129,24 @@ to the source page and has no inferred coordinate or distance. Shop types
 are inferred from explicit terms in the business name; merchant records are
 not a complete fashion census or proof the shop is currently open.
 
+## Banking
+
+`banking/institutions.json` and `banking/offices-*.json` are a snapshot of
+the [Nepal Rastra Bank BFI branch register](https://www.nrb.org.np/bank-list/).
+They include each listed class A–D institution and the infrastructure
+development bank, with all office codes from their CSV exports. District
+spellings were normalized to the atlas. Payment providers and other
+non-bank categories from the register are not included. Office records
+have no inferred coordinates or operating status.
+
+`banking/mapped-atms-*.json` combines mapped ATM point/area features from
+the same OpenStreetMap extract (ODbL) with locations from the published
+Nabil, NMB, Nepal Bank and Rastriya Banijya Bank locators. Each bank-sourced
+point retains its source URL. ATM records with no usable pin are kept in
+`banking/atm-addresses.json` and are excluded from distance calculations.
+The list is not a live network inventory, nor does a listing confirm cash,
+opening hours, or public access.
+
 ## Mountains
 
 `nepal-peaks.json` contains named peaks from the natural point layer of

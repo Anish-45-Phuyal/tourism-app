@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rank, openNow, areas, distinctAttractions } from '../discovery.js';
 import { fashionAddresses } from '../fashion-catalog.js';
+import { bankingDirectory } from '../banking-catalog.js';
 import { directionsUrl, distance } from '../public/distance.js';
 import { newTotpSecret, passwordHash, totp, verifyPassword, verifyTotp } from '../auth.js';
 
@@ -18,6 +19,21 @@ await import('../scripts/seed.js');
 after(() => {
   db.close();
   rmSync(directory,{recursive:true,force:true});
+});
+
+test('banking register has unique office codes and sourced ATM coverage in all districts',async () => {
+  const {entries,institutions} = await bankingDirectory();
+  const offices = entries.filter(place => place.code);
+  const atms = all("SELECT district,lat,lon,osm_source,website FROM places WHERE category='banking'");
+  assert.equal(institutions.filter(([, ,group]) => group.includes('Class A')).length,20);
+  assert.equal(new Set(offices.map(place => place.code)).size,offices.length);
+  assert.equal(new Set(offices.map(place => place.district)).size,77);
+  assert.ok(offices.length > 11000 && atms.length > 1500);
+  assert.ok(atms.every(place => place.osm_source || place.website.startsWith('https://')));
+  assert.equal(new Set([...atms,...entries.filter(place => place.type === 'atm')].map(place => place.district)).size,77);
+  const sunsari = await bankingDirectory('Sunsari');
+  assert.ok(sunsari.entries.some(place => place.code === '11001016'));
+  assert.ok(sunsari.entries.every(place => place.district === 'Sunsari' && !Object.hasOwn(place,'lat')));
 });
 
 test('fashion has sourced shops in every district and includes mapped footwear',async () => {
@@ -158,7 +174,7 @@ test('every district is present on the map and has its own discoverable guide', 
   assert.ok(new Set(nationalCafes.map(place => place.district)).size >= 50);
   const mapped = national.filter(place => place.osm_source);
   assert.ok(mapped.length > 2000);
-  assert.equal(new Set(mapped.map(place => place.category)).size,11);
+  assert.equal(new Set(mapped.map(place => place.category)).size,12);
   const health = national.filter(place => place.category === 'health' && place.osm_source);
   const healthAddresses = JSON.parse(readFileSync(new URL('../public/data/health-addresses.json',import.meta.url),'utf8'));
   assert.ok(health.length > 2800);

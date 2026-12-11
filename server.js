@@ -9,11 +9,12 @@ import { districtAt, nepalDistricts, nationwidePlaces } from './nepal-map.js';
 import { availableSlots, createPayment, receiveSandboxWebhook, sandboxEnabled, simulate } from './payments.js';
 import { routedJourney } from './trip-routing.js';
 import { fashionAddresses } from './fashion-catalog.js';
+import { bankingDirectory } from './banking-catalog.js';
 
 const activeCategories = () => {
   const configured = JSON.parse(setting('categories') || 'null') || categories;
-  return configured.some(([key]) => key === 'health') ? configured :
-    [...configured,categories.find(([key]) => key === 'health')];
+  return [...configured,...categories.filter(([key]) => ['health','banking'].includes(key) &&
+    !configured.some(([configuredKey]) => configuredKey === key))];
 };
 const activeAreas = () => [...new Map([...areas,...(JSON.parse(setting('areas') || '[]') || [])]
   .map(area => [area.label.toLowerCase(),area])).values()];
@@ -218,6 +219,7 @@ route('GET','/api/nepal', ctx => {
   });
 });
 route('GET','/api/fashion-addresses', ctx => fashionAddresses(str(ctx.url.searchParams.get('district'),70)));
+route('GET','/api/banking-directory', ctx => bankingDirectory(str(ctx.url.searchParams.get('district'),70)));
 function nearbyResults(places, category) {
   const sorted = places.sort((a,b) => a.km - b.km || a.id - b.id);
   const healthcareSources = new Set(sorted.filter(place => place.category === 'health' && place.osm_source).map(place => place.osm_source));
@@ -369,7 +371,7 @@ route('POST','/api/suggest', ctx => {
   const user = signed(ctx);
   throttle(ctx, 'suggest', 10, 600);
   const data = listing(ctx.body);
-  if (!['visit','nature','activities','night','stay','cafe','food','essentials','health','fashion','shops'].includes(data.category)) fail(400, 'Choose a supported category for the place suggestion.');
+  if (!['visit','nature','activities','night','stay','cafe','food','essentials','health','fashion','shops','banking'].includes(data.category)) fail(400, 'Choose a supported category for the place suggestion.');
   if (duplicate(data)) fail(409, 'A nearby listing already has this name.');
   return transaction(() => {
     const id = insertPlace({ ...data, bookable: 0 }, user.id, null, 'review');

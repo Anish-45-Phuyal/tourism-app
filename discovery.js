@@ -12,6 +12,7 @@ export const categories = [
   ['night','Clubs & Pubs','Clubs, pubs, bars, and nightlife','◐'],
   ['essentials','Essentials','Groceries and essentials','▦'],
   ['health','Healthcare','Hospitals and pharmacies','✚'],
+  ['banking','Banking','Banks, branches, and ATMs','▤'],
   ['fashion','Fashion','Clothing, shoes, and accessories','◇'],
   ['shops','Markets','Local shops, markets, and souvenirs','▧'],
   ['activities','Activities','Activities and experiences','✦']

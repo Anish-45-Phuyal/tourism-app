@@ -33,6 +33,7 @@ const icons = {
   night:'<path d="M4 4h16l-8 9zM12 13v7m-4 1h8"/>',
   essentials:'<path d="m3 9 2 12h14l2-12Zm4 0 3-5m7 5-3-5M9 13v4m6-4v4"/>',
   health:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+  banking:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/>',
   fashion:'<path d="m8 4 4 2 4-2 5 4-3 4-2-1v10H8V11l-2 1-3-4z"/>',
   shops:'<path d="M4 10v11h16V10M3 10l2-6h14l2 6-3 2-3-2-3 2-3-2-3 2zM9 21v-6h6v6"/>',
   activities:'<path d="m13 2-4 9H3l5 3-2 8 6-6 6 6-2-8 5-3h-6z"/>',
@@ -373,7 +374,7 @@ function card(place) {
     (place.sponsored ? '<span class="badge amber">Sponsored</span>' : place.demo ? '<span class="badge">Demo</span>' :
       place.district_guide ? '<span class="badge">District guide</span>' : place.editorial_rank ? '<span class="badge">Curated</span>' :
         place.osm_source ? '<span class="badge">Mapped place</span>' : '') +
-    '</div><div class="card-content"><p class="fine">' + esc(place.routeLabel || (place.category === 'health' ? placeTypeLabel(place) : category(place.category))) + (place.verified_at ? ' &middot; Verified place' : '') +
+    '</div><div class="card-content"><p class="fine">' + esc(place.routeLabel || (['health','banking'].includes(place.category) ? placeTypeLabel(place) : category(place.category))) + (place.verified_at ? ' &middot; Verified place' : '') +
     '</p><h3>' + esc(place.name) + '</h3><div class="card-meta">' +
     (place.review_count ? '<span><span class="star">★</span> ' + place.rating.toFixed(1) + ' (' + place.review_count + ')</span>' :
       '<span>' + (place.editorial_rank || place.osm_source ? 'No reviews yet' : 'New') + '</span>') +
@@ -381,7 +382,7 @@ function card(place) {
       state.position ? '<span>&middot; ' + distanceFromHere(place) + '</span>' :
       Number.isFinite(place.km) ? '<span>&middot; ' + place.km.toFixed(1) + ' km</span>' : '') +
     (open ? '<span>·</span>' + open : '') + '</div><p class="fine">' +
-    (place.price ? money(place.price) : place.district_guide ? 'Approximate town centre' :
+    (place.category === 'banking' ? esc(place.address) : place.price ? money(place.price) : place.district_guide ? 'Approximate town centre' :
       place.editorial_rank || place.osm_source ? 'Check prices locally' : 'Free / price varies') + '</p></div></a></article>';
 }
 export function cards(places) {
@@ -432,13 +433,17 @@ const directories = {
   healthcare:{ category:'health',title:'Healthcare',description:'Find listed hospitals and pharmacies by district.',
     search:'Find a hospital or pharmacy',terms:'hospitals and pharmacies',plural:'healthcare facilities',suggest:'Suggest a healthcare facility' },
   fashion:{ category:'fashion',title:'Fashion',description:'Find clothing and fancy shops, footwear, accessories and tailoring by district.',
-    search:'Find a fashion shop',terms:'clothing, fancy stores and fashion accessories',plural:'fashion shops',suggest:'Suggest a fashion shop' }
+    search:'Find a fashion shop',terms:'clothing, fancy stores and fashion accessories',plural:'fashion shops',suggest:'Suggest a fashion shop' },
+  banking:{ category:'banking',title:'Banking services',description:'Find bank branches, extension counters and ATMs across Nepal.',
+    search:'Find a bank, branch or ATM',terms:'banks and ATMs',plural:'banking locations',suggest:'Suggest a banking location' }
 };
 const directoryLink = (path,district,type) => '#' + path + (district || type ? '/' + encodeURIComponent(district || 'all') : '') +
   (type ? '/' + type : '');
 const directoryPath = category => Object.keys(directories).find(path => directories[path].category === category);
 const stayTypes = [['lodge','Lodges'],['resort','Resorts'],['hotel','Hotels'],['guest','Guesthouses & homestays'],['other','Other stays']];
 const foodTypes = [['hotel','Hotels listed for dining'],['eatery','Restaurants & other eateries']];
+const bankingTypes = [['branch','Branches'],['counter','Extension counters'],['office','Head & regional offices'],['atm','ATMs']];
+const bankingType = place => place.type || (/\bATM\b/i.test(place.name + ' ' + place.description) ? 'atm' : 'branch');
 const fashionTypes = [['clothes','Clothing & fancy stores'],['shoes','Footwear'],['accessories','Jewellery & accessories'],['tailor','Fabric & tailoring']];
 function fashionType(place) {
   if (place.type) return place.type;
@@ -472,6 +477,7 @@ export function placeTypeLabel(place) {
   if (place.category === 'cafe') return /bakery/i.test(place.name + ' ' + place.description) ? 'Bakery' : 'Café';
   if (place.category === 'health') return ({hospital:'Hospital',pharmacy:'Pharmacy',other:'Healthcare'})[healthType(place)];
   if (place.category === 'fashion') return ({clothes:'Clothing & fancy store',shoes:'Footwear',accessories:'Jewellery & accessories',tailor:'Fabric & tailoring'})[fashionType(place)];
+  if (place.category === 'banking') return ({branch:'Bank branch',counter:'Extension counter',office:'Bank office',atm:'ATM'})[bankingType(place)];
   if (place.category === 'essentials' && essentialsType(place) === 'pharmacy') return 'Pharmacy';
   if (place.category === 'food' && foodType(place) === 'hotel') return 'Hotel dining';
   return category(place.category);
@@ -510,11 +516,11 @@ function directoryCard(place) {
   const map = place.maps || 'https://www.google.com/maps/search/?' +
     new URLSearchParams({api:'1',query:[...new Set([place.name,place.address,place.city,place.district,'Nepal'].filter(Boolean))].join(', ')});
   return '<article class="card branch-card"><div class="card-content"><p class="fine">' +
-    (place.officialBranch ? 'Bhat-Bhateni store directory' : ['health','fashion'].includes(place.category) ? esc(placeTypeLabel(place)) + ' · address only' : 'Address listing') + '</p><h3>' +
+    (place.officialBranch ? 'Bhat-Bhateni store directory' : ['health','fashion','banking'].includes(place.category) ? esc(placeTypeLabel(place)) + ' · address only' : 'Address listing') + '</p><h3>' +
     esc(place.name) + '</h3><p>' + esc(place.category === 'night' && !place.address.toLowerCase().includes(place.city.toLowerCase()) ?
       place.address + ', ' + place.city : place.address) + '</p><div class="actions spacer"><a class="outline" href="' +
     esc(map) + '" target="_blank" rel="noopener">Find on Google Maps</a><a class="text-link" href="' +
-    esc(place.source) + '" target="_blank" rel="noopener">' + (place.officialBranch ? 'Official branch page' : 'Listing source') +
+    esc(place.source) + '" target="_blank" rel="noopener">' + (place.officialBranch ? 'Official branch page' : place.code ? 'NRB branch register (CSV)' : 'Listing source') +
     '</a></div></div></article>';
 }
 async function districtDirectory(path,districtId,generation,initialType) {
@@ -525,20 +531,23 @@ async function districtDirectory(path,districtId,generation,initialType) {
   const isHealth = path === 'healthcare';
   const isNightlife = path === 'nightlife';
   const isFashion = path === 'fashion';
-  const types = isStay ? stayTypes : isFood ? foodTypes : isEssentials ? essentialsTypes : isHealth ? healthTypes : isNightlife ? nightlifeTypes : isFashion ? fashionTypes : null;
-  const classify = isStay ? stayType : isEssentials ? essentialsType : isHealth ? healthType : isNightlife ? nightlifeType : isFashion ? fashionType : foodType;
+  const isBanking = path === 'banking';
+  const types = isStay ? stayTypes : isFood ? foodTypes : isEssentials ? essentialsTypes : isHealth ? healthTypes : isNightlife ? nightlifeTypes : isFashion ? fashionTypes : isBanking ? bankingTypes : null;
+  const classify = isStay ? stayType : isEssentials ? essentialsType : isHealth ? healthType : isNightlife ? nightlifeType : isFashion ? fashionType : isBanking ? bankingType : foodType;
   const selectedType = types?.some(([key]) => key === initialType) ? initialType : '';
   const districts = [...state.session.districts].sort((a,b) => a.district.localeCompare(b.district));
   const selected = districts.find(area => encodeURIComponent(area.district) === districtId);
-  const [places,scenes,branches,localShops,healthAddresses,nightlifeAddresses,sunsari,fashion] = await Promise.all([
+  const [places,scenes,branches,localShops,healthAddresses,nightlifeAddresses,sunsari,fashion,banking] = await Promise.all([
     api('/nepal?category=' + config.category), selected ? districtScenes() : {},
     loadAddresses('bhat-bhateni-branches.json',isEssentials),loadAddresses('essentials-local.json',isEssentials),
     loadAddresses('health-addresses.json',isHealth),loadAddresses('nightlife-addresses.json',isNightlife),
     loadAddresses('sunsari-addresses.json',!isNightlife && (!selected || selected.district === 'Sunsari')),
-    isFashion ? api('/fashion-addresses') : []
+    isFashion ? api('/fashion-addresses') : [],
+    isBanking ? api('/banking-directory') : {entries:[],institutions:[]}
   ]);
   const mapped = new Set(places.filter(place => !place.demo && !place.district_guide).map(venueKey));
   const entries = [
+    ...banking.entries,
     ...branches.map(place => ({...place,officialBranch:true,city:place.address})),
     ...localShops.map(place => ({...place,addressOnly:true,city:place.address})),
     ...healthAddresses.map(place => ({...place,category:'health',addressOnly:true,city:place.address})),
@@ -553,9 +562,12 @@ async function districtDirectory(path,districtId,generation,initialType) {
   const byDistrict = Map.groupBy(entries,place => place.district);
   const venues = selected ? byDistrict.get(selected.district) || [] : entries;
   const typeCounts = types ? Map.groupBy(venues,classify) : null;
+  const institutionOptions = banking.institutions.map(([,name,group]) => [name,name + ' · ' + group])
+    .sort((a,b) => a[0].localeCompare(b[0]));
   main.innerHTML = districtBanner(scenes[selected?.district],config.title,selected ?
     selected.district + ' · ' + selected.province : config.description,
     '<div class="actions spacer"><a class="outline" href="#explore">Nearby places</a>' +
+    (isBanking ? '<a class="primary" href="#map/banking' + (selected ? '/' + encodeURIComponent(selected.district) : '') + '">Find nearby ATMs</a>' : '') +
     (selected ? '<a class="outline" href="#nepal/' + encodeURIComponent(selected.district) + '">All district categories</a>' : '') +
     (isFood ? '<a class="outline" href="' + directoryLink('stays',selected?.district,'hotel') + '">Hotels for overnight stays</a>' : '') +
     (isEssentials ? '<a class="outline" href="' + directoryLink('essentials',undefined,'bhat') + '">All Bhat-Bhateni branches</a>' : '') +
@@ -570,8 +582,9 @@ async function districtDirectory(path,districtId,generation,initialType) {
     venues.length.toLocaleString('en-NP') + (venues.length === 1 ? ' listing' : ' listings') + (state.position ? ' &middot; Straight-line distances' : '') +
     '</p></div></div>' + (isEssentials ? '<p class="fine">Bhat-Bhateni listings link to the <a class="text-link" href="https://www.bbsm.com.np/stores" target="_blank" rel="noopener">official store directory</a>. Upcoming branches are not counted.</p>' : '') + (venues.length ?
       '<div class="form form-grid"><label>' + esc(config.search) + '<input id="night-venue-search" type="search" placeholder="Name, town or district"></label>' +
-      (types ? select(isStay ? 'Stay type' : isEssentials || isFashion ? 'Shop type' : isHealth ? 'Facility type' : isNightlife ? 'Venue type' : 'Dining type','directory-type',[['',isStay ? 'All stays' : isEssentials ? 'All essential shops' : isFashion ? 'All fashion shops' : isHealth ? 'All facilities' : isNightlife ? 'All venues' : 'All dining places'],...types.map(([key,label]) =>
-        [key,label + ' (' + (typeCounts.get(key)?.length ?? 0) + ')'])],selectedType) : '') + '</div>' +
+      (types ? select(isStay ? 'Stay type' : isEssentials || isFashion ? 'Shop type' : isHealth ? 'Facility type' : isNightlife ? 'Venue type' : isBanking ? 'Service type' : 'Dining type','directory-type',[['',isStay ? 'All stays' : isEssentials ? 'All essential shops' : isFashion ? 'All fashion shops' : isHealth ? 'All facilities' : isNightlife ? 'All venues' : isBanking ? 'All services' : 'All dining places'],...types.map(([key,label]) =>
+        [key,label + ' (' + (typeCounts.get(key)?.length ?? 0) + ')'])],selectedType) : '') +
+      (isBanking ? select('Institution','bank-institution',[['','All institutions'],...institutionOptions]) : '') + '</div>' +
       '<p id="directory-result-count" class="fine" role="status"></p><div id="night-venues"></div><div>' + button('Show more','more-venues') + '</div>' :
       '<p class="empty">No ' + esc(config.plural) + ' are listed here yet.</p><div><a class="outline" href="https://www.google.com/maps/search/?' +
       esc(new URLSearchParams({api:'1',query:config.terms + ' in ' + (selected ? selected.district + ', ' : '') + 'Nepal'}).toString()) +
@@ -580,6 +593,8 @@ async function districtDirectory(path,districtId,generation,initialType) {
     '<p class="fine">Counts are Roamly listings, not a complete registry. ' + (isStay ? 'Confirm availability and prices with the property. ' :
       isHealth ? 'Confirm hours and services before traveling. Check the <a class="text-link" href="https://nhfr.mohp.gov.np/home" target="_blank" rel="noopener">Nepal Health Facility Registry</a> or the <a class="text-link" href="https://dams.dda.gov.np/manLogin/searchPharmacy" target="_blank" rel="noopener">Department of Drug Administration pharmacy search</a> for official records. ' :
       'Confirm hours with the venue before going. ') +
+    (isBanking ? 'Branch and institution records: <a class="text-link" href="https://www.nrb.org.np/bank-list/" target="_blank" rel="noopener">Nepal Rastra Bank register</a>. ' +
+      'ATM pins are not a live signal of cash, hours or accessibility. ' : '') +
     'Map listings: <a class="text-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>.</p></section></div>';
   const districtSearch = main.querySelector('#night-district-search');
   const directory = main.querySelector('#night-district-list');
@@ -600,6 +615,7 @@ async function districtDirectory(path,districtId,generation,initialType) {
   if (venueSearch) {
     const results = main.querySelector('#night-venues');
     const type = main.querySelector('[name="directory-type"]');
+    const institution = main.querySelector('[name="bank-institution"]');
     const more = findAction(main,'more-venues');
     const count = main.querySelector('#directory-result-count');
     const pageSize = 36;
@@ -615,7 +631,9 @@ async function districtDirectory(path,districtId,generation,initialType) {
     function drawVenues() {
       const query = venueSearch.value.trim().toLowerCase();
       matches = venues.filter(place => (!type?.value || classify(place) === type.value) &&
-        [place.name,place.city,place.district,place.address].some(value => value?.toLowerCase().includes(query)));
+        (!institution?.value || (place.institution ? place.institution === institution.value :
+          place.name.toLowerCase().includes(institution.value.toLowerCase().replace(/\s+(?:limited|ltd\.?)$/i,'')))) &&
+        [place.name,place.city,place.district,place.address,place.group,place.code].some(value => value?.toLowerCase().includes(query)));
       results.innerHTML = matches.length ? '<div class="cards"></div>' : '<p class="empty">No listings match these filters.</p>';
       shown = 0;
       count.textContent = '';
@@ -624,6 +642,7 @@ async function districtDirectory(path,districtId,generation,initialType) {
     }
     venueSearch.oninput = drawVenues;
     if (type) type.onchange = () => { drawVenues(); drawDistricts(); };
+    if (institution) institution.onchange = drawVenues;
     action(more,showMore);
     drawVenues();
   }
@@ -640,13 +659,14 @@ async function nepalPage(generation) {
   const target = districts.find(area => area.district === district);
   const visibleDistricts = districts.filter(area => !province || area.province === province)
     .sort((a,b) => a.district.localeCompare(b.district));
-  const [entries,geometry,scenes,nightlife,sunsari,fashion] = await Promise.all([
+  const [entries,geometry,scenes,nightlife,sunsari,fashion,banking] = await Promise.all([
     api('/nepal?' + new URLSearchParams(nepalFilters)),
     districtGeometry().catch(() => null),
     target ? districtScenes() : {},
     loadAddresses('nightlife-addresses.json',Boolean(target) && (!chosenCategory || chosenCategory === 'night')),
     loadAddresses('sunsari-addresses.json',district === 'Sunsari'),
-    target && (!chosenCategory || chosenCategory === 'fashion') ? api('/fashion-addresses?' + new URLSearchParams({district})) : []
+    target && (!chosenCategory || chosenCategory === 'fashion') ? api('/fashion-addresses?' + new URLSearchParams({district})) : [],
+    target && (!chosenCategory || chosenCategory === 'banking') ? api('/banking-directory?' + new URLSearchParams({district})) : {entries:[]}
   ]);
   if (generation !== currentRender) return;
   const picks = entries.filter(place => !place.district_guide && !place.demo);
@@ -654,7 +674,7 @@ async function nepalPage(generation) {
   const query = (q || '').trim().toLowerCase();
   const supplemental = [
     ...nightlife.map(place => ({...place,category:'night'})),
-    ...sunsari,...fashion
+    ...sunsari,...fashion,...banking.entries
   ].filter(place => place.district === district && (!chosenCategory || chosenCategory === place.category) &&
     [place.name,place.city,place.address,place.district].some(value => value.toLowerCase().includes(query)) &&
     !mapped.has(venueKey(place)))
@@ -812,6 +832,7 @@ async function discoveryPage(page, generation) {
     '</section><div class="filters"><button id="open-now" class="chip ' + (state.open ? 'on' : '') + '" aria-pressed="' + state.open + '">Open now</button>' +
     (state.query ? button('Clear search','clear-search','ghost') : '') +
     (state.radius !== state.session.radius ? button('Reset radius','reset-radius','ghost') : '') +
+    (state.category === 'banking' ? button('Use my location for nearby ATMs','banking-location') : '') +
     '<a class="outline push" href="#' + (page === 'map' ? 'explore' : 'map') + '">' + icon(page === 'map' ? 'list' : 'map') + (page === 'map' ? 'List view' : 'Map view') + '</a></div>' +
     (page === 'map' ? (display.length ? '<section><div class="section-head"><h2>Places on the map</h2></div>' + cards(display) + '</section>' :
       '<p class="empty">No places match these filters. Expand the radius or change the area.</p>') :
@@ -833,6 +854,7 @@ async function discoveryPage(page, generation) {
   action(findAction(main,'clear-search'),() => { state.query = ''; return render(); });
   action(findAction(main,'reset-radius'),() => { state.radius = state.session.radius; return render(); });
   action(findAction(main,'first-location'),() => { setLocal('askedLocation',true); locate(); });
+  action(findAction(main,'banking-location'),() => locate());
 }
 export function report(kind,target) {
   if (!needUser(() => report(kind,target))) return;
@@ -875,7 +897,8 @@ async function placePage(id,generation) {
     (planned ? '<a class="outline" href="#trip">View trip plan</a>' : button('Add to trip','add-trip')) +
     (place.bookable && slots.length && state.session.sandbox ? button('Book','book','primary') : '') +
     (place.phone ? '<a class="outline" data-track="contact" href="tel:' + esc(place.phone) + '">Call ' + esc(place.phone) + '</a>' : '') +
-    (place.website ? '<a class="outline" data-track="contact" target="_blank" rel="noopener" href="' + esc(place.website) + '">Website</a>' : '') +
+    (place.website ? '<a class="outline" data-track="contact" target="_blank" rel="noopener" href="' + esc(place.website) + '">' +
+      (place.category === 'banking' && bankingType(place) === 'atm' ? 'ATM locator source' : 'Website') + '</a>' : '') +
     button(place.saved ? 'Remove from My Day' : 'Save to My Day','save') + '</div>' +
     '<div class="actions spacer">' + select('Travel mode','route-mode',[['','Choose in Maps'],['driving','Driving'],['walking','Walking'],['bicycling','Cycling']],routeMode) +
     button(state.position ? 'Refresh my location' : 'Use my location','place-location') + '</div><p class="fine">' +
@@ -1101,7 +1124,16 @@ export async function render() {
       if (state.session.user) go('profile');
       else welcomePage();
     }
-    else if (page === 'explore' || page === 'map') await discoveryPage(page,generation);
+    else if (page === 'explore' || page === 'map') {
+      if (routeChanged && id === 'banking') {
+        state.category = 'banking';
+        state.query = '';
+        state.open = false;
+        const area = state.session.districts.find(district => encodeURIComponent(district.district) === type);
+        if (area) { activateArea(area); return; }
+      }
+      await discoveryPage(page,generation);
+    }
     else if (page === 'nepal') {
       const selected = id && state.session.districts.find(area => encodeURIComponent(area.district) === id);
       if (selected && routeChanged) {
