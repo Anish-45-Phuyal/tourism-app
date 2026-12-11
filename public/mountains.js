@@ -1,4 +1,4 @@
-import { action, api, button, cards, districtBanner, districtScenes, esc, findAction, locate, main, mapView, select, state } from './app.js';
+import { action, api, button, cards, districtBanner, districtScenes, esc, findAction, icon, locate, main, mapView, placeTypeLabel, select, state } from './app.js';
 import { directionsUrl, distance } from './distance.js';
 import { estimateLegs, travelModes } from './trip-model.js';
 import { climbApproaches, featuredPeaks, treks } from './trail-catalog.js';
@@ -16,6 +16,33 @@ const mapPin = point => 'https://www.openstreetmap.org/?' + new URLSearchParams(
 let journeyMode = 'driving';
 let journeyOrigin = 'area';
 let journeyId;
+
+const categoryChoices = [['','All categories']];
+const routeCategories = () => [...categoryChoices,...state.session.categories.map(([key,label]) => [key,label])];
+function markerLegend(places) {
+  return '<ul class="route-legend" aria-label="Map marker legend">' +
+    [...new Map(places.map(place => [placeTypeLabel(place),place.category]))].map(([label,key]) =>
+      '<li data-category="' + esc(key) + '">' + icon(key) + esc(label) + '</li>').join('') + '</ul>';
+}
+
+function roadInstruction(step) {
+  const road = step.road ? ' onto ' + step.road : '';
+  const turn = ['left','right','slight left','slight right','sharp left','sharp right'].includes(step.modifier) ?
+    'Turn ' + step.modifier : 'Continue';
+  if (step.type === 'depart') return 'Start' + (step.road ? ' on ' + step.road : '');
+  if (step.type === 'arrive') return 'Arrive at your destination';
+  if (['roundabout','rotary','roundabout turn'].includes(step.type)) {
+    return (step.exit ? 'At the roundabout, take exit ' + step.exit : 'Enter the roundabout') + road;
+  }
+  if (step.type === 'fork') return 'Keep ' + (step.modifier?.includes('left') ? 'left' : 'right') + ' at the fork' + road;
+  if (step.type === 'merge') return 'Merge' + road;
+  if (step.type === 'on ramp' || step.type === 'off ramp') return 'Take the ramp' + road;
+  if (step.modifier === 'uturn') return 'Make a U-turn' + road;
+  if (['notification','new name','continue'].includes(step.type) && turn === 'Continue') {
+    return 'Continue' + (step.road ? ' on ' + step.road : '');
+  }
+  return turn + road;
+}
 
 function travelControls() {
   return select('Travel mode','journey-mode',travelModes.map(([key,label]) => [key,label]),journeyMode) +
@@ -48,19 +75,30 @@ function bindTravel(host,destination,current,onPath) {
       (estimate.km > 0 && !estimate.minutes ? 'Under 1 min' : duration(estimate.minutes)) + ' <small>rough travel estimate</small></strong></div>' +
       '<p class="fine">Roads, terrain and delays can make travel longer. The dashed line is not a route.</p>' +
       '<div class="actions">' + external('Directions in Google Maps',directionsUrl(point,start,journeyMode),'primary') +
-      (state.session.routeModes?.includes(journeyMode) ? button('Calculate mapped route','journey-route') : '') +
+      (state.session.routeModes?.includes(journeyMode) ? button('Show step-by-step route','journey-route') : '') +
       (journeyOrigin === 'gps' ? button('Refresh my location','journey-gps') : '') + '</div>' +
-      '<div class="journey-status fine" role="status"></div>';
+      '<div class="journey-status fine" role="status"></div><div class="journey-steps"></div>';
     action(findAction(results,'journey-gps'),() => locate(false,false));
     action(findAction(results,'journey-route'),async () => {
       const active = ++request;
       const status = results.querySelector('.journey-status');
       status.textContent = 'Calculating mapped route…';
       const points = line.map(({lat,lon}) => ({lat,lon}));
-      const response = await api('/trip/route',{mode:journeyMode,points,geometry:true});
+      let response;
+      try {
+        response = await api('/trip/route',{mode:journeyMode,points,geometry:true});
+      } catch {
+        if (current() && active === request) status.textContent = 'Route unavailable. Open Google Maps for directions.';
+        return;
+      }
       if (!current() || active !== request) return;
       if (!response.legs?.length) { status.textContent = 'No mapped route found. Rough estimates are still shown.'; return; }
       status.textContent = 'Mapped route: ' + length(response.legs[0].km) + ' · ' + duration(response.legs[0].minutes) + '. No live traffic included.';
+      results.querySelector('.journey-steps').innerHTML = response.steps?.length ?
+        '<h4>Step-by-step directions</h4><ol class="route-steps">' + response.steps.map(step =>
+          '<li>' + esc(roadInstruction(step)) + (step.km > 0 ? '<small>' + length(step.km) +
+            ' · ' + (step.minutes ? duration(step.minutes) : 'Under 1 min') + '</small>' : '') + '</li>').join('') + '</ol>' :
+        '<p class="fine">The route provider did not return turn instructions. Open Google Maps for turn-by-turn guidance.</p>';
       if (response.path?.length > 1) onPath?.(response.path,true);
     });
   }
@@ -72,23 +110,59 @@ function bindTravel(host,destination,current,onPath) {
 export function mapJourney(host,places,current) {
   if (!places.some(place => place.id === journeyId)) journeyId = undefined;
   host.innerHTML = '<div class="map-journey-layout"><div class="stack"><div class="section-head"><h3>Nearby map</h3>' +
-    '<a class="outline" href="#nepal">District atlas</a></div><div class="journey-map"></div></div>' +
+    '<a class="outline" href="#nepal">District atlas</a></div><div class="journey-map"></div>' +
+    '<div class="route-places stack" hidden><div class="form">' + select('Show places','route-category',routeCategories()) +
+    '</div><div class="route-legend-host"></div><p class="fine" role="status"></p><ul class="route-place-list"></ul></div></div>' +
     '<section class="panel stack"><h3>Directions &amp; travel time</h3><div class="form">' +
     select('Destination','journey-destination',[['','Choose a place'],...places.map(place => [place.id,place.name])],journeyId) + travelControls() +
     '</div><div class="journey-result stack"></div><a class="text-link" href="#mountains">Explore Mountains &amp; Treks</a></section></div>';
   const map = host.querySelector('.journey-map');
   const picker = host.querySelector('[name="journey-destination"]');
+  const routePlaces = host.querySelector('.route-places');
+  const filter = routePlaces.querySelector('select');
+  let routeRequest = 0;
+  let refreshMarkers;
   const update = bindTravel(host,() => places.find(place => place.id === journeyId),current,(path,mapped) => {
-    const pins = path.length > 1 ? [path[0],places.find(place => place.id === journeyId)].map((point,index) =>
+    const destination = places.find(place => place.id === journeyId);
+    const pins = path.length > 1 ? [path[0],destination].map((point,index) =>
       ({...point,name:index ? point.name : 'Start'})) : places;
-    mapView(map,state.area,pins,{radius:state.radius,path,mapped,onSelect:place => {
+    const drawMap = nearby => mapView(map,destination && path.length < 2 ? destination : state.area,
+      path.length || !destination ? pins : [destination],{radius:state.radius,path,mapped,nearby,onSelect:place => {
       if (!place.id) return;
       journeyId = place.id;
       picker.value = String(place.id);
       update();
       picker.focus();
     }});
+    drawMap([]);
+    routePlaces.hidden = !destination;
+    const status = routePlaces.querySelector('[role="status"]');
+    const list = routePlaces.querySelector('.route-place-list');
+    const legend = routePlaces.querySelector('.route-legend-host');
+    refreshMarkers = async () => {
+      const active = ++routeRequest;
+      list.replaceChildren();
+      legend.replaceChildren();
+      if (!destination) return;
+      const category = filter.value;
+      status.textContent = 'Finding places…';
+      try {
+        const data = mapped ? await api('/trails/corridor',{path,category}) :
+          await api('/trails/nearby?' + new URLSearchParams({lat:destination.lat,lon:destination.lon,radius:2,category}));
+        if (!current() || routeRequest !== active) return;
+        const basis = mapped ? 'of the mapped route' : 'of the destination; no mapped route is loaded';
+        status.textContent = 'Showing ' + data.places.length + ' of ' + data.total + ' listings within roughly 2 km ' + basis + '.';
+        legend.innerHTML = markerLegend(data.places);
+        list.innerHTML = data.places.map(place => '<li><a href="#place/' + place.id + '">' + esc(place.name) +
+          '</a><small>' + esc(placeTypeLabel(place)) + ' · ' + length(place.km) + '</small></li>').join('');
+        drawMap(data.places.filter(place => place.id !== destination.id));
+      } catch {
+        if (current() && routeRequest === active) status.textContent = 'Route places could not be loaded.';
+      }
+    };
+    void refreshMarkers();
   });
+  filter.onchange = () => void refreshMarkers?.();
   picker.onchange = () => { journeyId = Number(picker.value) || undefined; update(); };
   update();
 }
@@ -165,21 +239,23 @@ export async function mountainPage(id,current) {
     route.highPoint.toLocaleString('en-NP') + ' m<small>High point</small></strong><strong>' + esc(route.terrain) + '<small>Terrain</small></strong></div>' +
     '<p>' + esc(route.note) + '</p><div id="trek-map"></div><p class="fine">Dashed lines connect approximate stages, not a navigable track. ' +
     'The range is for the whole trek, including typical rest days; route variants and local conditions can change it.</p>' +
-    '<details><summary>View all ' + stages.length + ' stages</summary><ol class="trek-stage-list">' + stages.map((stage,i) => {
+    '<h3>Step-by-step trek</h3><ol class="trek-stage-list">' + stages.map((stage,i) => {
       const from = stages[i-1];
-      return '<li>' + button(stage.name,'trek-stage-' + i,'ghost') + (from ? '<span class="fine">' +
-        length(distance(from.lat,from.lon,stage)) + ' straight-line from previous stage</span>' : '') + '</li>';
-    }).join('') + '</ol></details></section>' +
+      return '<li>' + button(stage.name,'trek-stage-' + i,'ghost') + '<span class="fine">' +
+        (from ? length(distance(from.lat,from.lon,stage)) + ' straight-line from ' + esc(from.name) : 'Start here') + '</span></li>';
+    }).join('') + '</ol></section>' +
     '<section class="panel stack" id="trek-arrival"><h2>Get to the trailhead</h2><p>' + esc(stages[0].name) +
     (route.id === 'everest-base-camp' ? ' · Confirm flight or overland access with your operator; a driving route is not provided for this variant.</p>' +
       external('View Lukla on the map',mapPin(stages[0])) :
       ' · Check whether road access is available before following driving directions.</p><div class="form form-grid">' +
       travelControls() + '</div><div class="journey-result stack"></div>') + '</section>' +
-    '<section class="panel stack" id="trek-supplies"><h2>Near a trekking stage</h2><div class="form form-grid">' +
+    '<section class="panel stack" id="trek-supplies"><h2>Explore a trekking stage</h2><p id="trek-step" class="trek-current" aria-live="polite"></p>' +
+    '<div class="actions">' + button('Previous stage','previous-stage') + button('Next stage','next-stage') + '</div><div class="form form-grid">' +
     select('Stage','trek-spot',stages.map((stage,i) => [i,(i+1) + '. ' + stage.name]),index) +
-    select('Category','trek-category',[['','All places'],...state.session.categories.map(([key,label]) => [key,label])]) +
+    select('Category','trek-category',routeCategories()) +
     select('Within','trek-radius',[[2,'2 km'],[5,'5 km'],[10,'10 km'],[25,'25 km']],5) +
-    '</div><div id="trek-stage-pin"></div><p class="fine" id="trek-nearby-status" role="status"></p><div id="trek-nearby-results"></div></section></div></div>' +
+    '</div><div id="trek-stage-pin"></div><div id="trek-stage-map"></div><div id="trek-stage-legend"></div>' +
+    '<p class="fine" id="trek-nearby-status" role="status"></p><div id="trek-nearby-results"></div></section></div></div>' +
     '<section class="panel stack spacer" id="mountain-approaches"></section><section class="panel stack spacer" id="mountain-peaks"></section>' +
     '<section class="panel stack spacer"><h2>Mountaineering &amp; permits</h2>' +
     '<p>Trekking to a base camp is not a summit ascent. Use an expedition-specific route plan for climbing; this map does not provide climbing tracks.</p>' +
@@ -194,6 +270,11 @@ export async function mountainPage(id,current) {
   const status = main.querySelector('#trek-nearby-status');
   const results = main.querySelector('#trek-nearby-results');
   const stagePin = main.querySelector('#trek-stage-pin');
+  const stageMap = main.querySelector('#trek-stage-map');
+  const legend = main.querySelector('#trek-stage-legend');
+  const step = main.querySelector('#trek-step');
+  const previous = findAction(main,'previous-stage');
+  const next = findAction(main,'next-stage');
   let request = 0;
   async function loadNearby() {
     const query = ++request;
@@ -201,12 +282,16 @@ export async function mountainPage(id,current) {
     stagePin.innerHTML = external('Open ' + stage.name + ' map pin',mapPin(stage),'text-link');
     status.textContent = 'Finding listed places near ' + stage.name + '…';
     results.replaceChildren();
+    stageMap.replaceChildren();
+    legend.replaceChildren();
     try {
       const data = await api('/trails/nearby?' + new URLSearchParams({lat:stage.lat,lon:stage.lon,radius:radius.value,category:filter.value}));
       if (!current() || query !== request) return;
       status.textContent = (data.total > data.places.length ? 'Showing ' + data.places.length + ' of ' : '') +
         data.total + ' listed near ' + stage.name + ' · straight-line distances; confirm availability locally.';
-      results.innerHTML = data.places.length ? cards(data.places.map(place => ({...place,stageDistance:length(place.km)}))) :
+      mapView(stageMap,stage,[],{radius:Number(radius.value),nearby:data.places,fit:[stage,...data.places]});
+      legend.innerHTML = markerLegend(data.places);
+      results.innerHTML = data.places.length ? cards(data.places.map(place => ({...place,routeLabel:placeTypeLabel(place),stageDistance:length(place.km) + ' from stage'}))) :
         '<p class="empty">No listings match here. Try another stage, category or radius.</p>';
     } catch {
       if (current() && query === request) status.textContent = 'Nearby places could not be loaded.';
@@ -216,14 +301,26 @@ export async function mountainPage(id,current) {
     index = i;
     activeStage[route.id] = i;
     spot.value = String(i);
+    const from = stages[i-1];
+    step.textContent = 'Stage ' + (i+1) + ' of ' + stages.length + ' · ' +
+      (from ? 'From ' + from.name + ' to ' + stages[i].name : 'Start at ' + stages[i].name);
+    previous.disabled = i === 0;
+    next.disabled = i === stages.length - 1;
+    stages.forEach((_,position) => {
+      const control = findAction(main,'trek-stage-' + position);
+      if (position === i) control.setAttribute('aria-current','step');
+      else control.removeAttribute('aria-current');
+    });
+    mapView(map,stages[0],stages,{path:stages,active:i,onSelect:(_,position) => choose(position,true)});
     if (focus) spot.focus();
     void loadNearby();
   }
-  mapView(map,stages[0],stages,{path:stages,onSelect:(_,i) => choose(i,true)});
   spot.onchange = () => choose(Number(spot.value));
   filter.onchange = radius.onchange = loadNearby;
   stages.forEach((_,i) => action(findAction(main,'trek-stage-' + i),() => choose(i,true)));
-  void loadNearby();
+  action(previous,() => choose(index-1));
+  action(next,() => choose(index+1));
+  choose(index);
   approachExplorer(main.querySelector('#mountain-approaches'));
   peakExplorer(main.querySelector('#mountain-peaks'),peaks);
 }

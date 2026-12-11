@@ -39,7 +39,8 @@ test('preserves itinerary order, estimates by mode, and supports a return leg', 
 });
 
 test('mapped routing returns per-leg metrics and rejects missing or malformed routes', async t => {
-  let response = {code:'Ok',routes:[{legs:[{distance:1320,duration:360},{distance:800,duration:121}],
+  const step = {name:'Main Road',distance:250,duration:60,maneuver:{type:'turn',modifier:'left',location:[85,27.001]}};
+  let response = {code:'Ok',routes:[{legs:[{distance:1320,duration:360,steps:[step,null]},{distance:800,duration:121}],
     geometry:{coordinates:[[85,27],[85,27.001],[85.002,27.002]]}}]};
   let path;
   const server = createServer((req,res) => {
@@ -52,7 +53,10 @@ test('mapped routing returns per-leg metrics and rejects missing or malformed ro
   const points = [{lat:27,lon:85},{lat:27.001,lon:85},{lat:27.002,lon:85.002}];
   assert.deepEqual(await routedLegs(base,points),[{km:1.32,minutes:6},{km:0.8,minutes:2}]);
   assert.match(path,/\/route\/v1\/driving\/85\.000000,27\.000000;/);
-  assert.deepEqual((await routedJourney(base,points,true)).path,points);
+  const mapped = await routedJourney(base,points,true);
+  assert.deepEqual(mapped.path,points);
+  assert.deepEqual(mapped.steps,[{lat:27.001,lon:85,type:'turn',modifier:'left',exit:undefined,road:'Main Road',km:0.25,minutes:1}]);
+  assert.match(path,/steps=true/);
   assert.match(path,/geometries=geojson/);
   response = {code:'NoRoute'};
   assert.equal(await routedLegs(base,points),null);

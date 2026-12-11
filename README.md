@@ -184,6 +184,14 @@ value to the base URL of an OSRM instance serving that mode. The planner
 requests that service only when the traveler selects **Calculate mapped
 route**. If no route is available, the planner keeps its rough estimates.
 
+The nearby map uses the same providers for **Show step-by-step route** and
+shows categorized listings near the mapped route. Without a provider, it
+shows places near the destination and links to directions in Google Maps.
+Trek maps are stage guides, not turn-by-turn hiking tracks. Select a stage
+to see a categorized map of nearby places. The Healthcare directory
+includes hospital and pharmacy filters across all 77 district pages;
+coverage varies and links to the official registries are provided.
+
 Live provider checkout is intentionally disabled. A Nepal launch needs current
 merchant terms and sandbox credentials from a provider such as eSewa or Khalti,
 plus confirmation of NPR settlement, refunds, merchant onboarding, and any

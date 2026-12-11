@@ -1,0 +1,16 @@
+[
+  {
+    "name": "District Hospital, Darchula",
+    "district": "Darchula",
+    "address": "Gulfaima, Mahakali Municipality Ward 5, Khalanga",
+    "type": "hospital",
+    "source": "https://darchulahospital.sudurpashchim.gov.np/?language=en"
+  },
+  {
+    "name": "District Hospital Darchula Pharmacy",
+    "district": "Darchula",
+    "address": "District Hospital, Gulfaima, Mahakali Municipality Ward 5, Khalanga",
+    "type": "pharmacy",
+    "source": "https://www.nsi.edu.np/storage/publication-files/December2025/B7kmNWK7wXxM6hDHPh3C.pdf#page=21"
+  }
+]

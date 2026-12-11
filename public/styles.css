@@ -270,6 +270,26 @@ html {scroll-padding-block:80px calc(70px + env(safe-area-inset-bottom))}
 .trail-list span {font-size:.82rem;color:var(--muted)}
 .trek-stage-list {display:grid;gap:6px;padding-inline-start:24px}
 .trek-stage-list .fine {margin-inline-start:8px}
+.trek-stage-list [aria-current="step"] {background:#dceee5;color:#163b32}
+.trek-current {font-weight:750}
+.route-steps {display:grid;gap:10px;margin-block:8px;padding-inline-start:24px;max-height:320px;overflow:auto}
+.route-steps small,.route-place-list small {display:block;color:var(--muted)}
+.route-legend {display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none}
+.route-legend li {display:inline-flex;align-items:center;gap:5px;border:1px solid #cbdad2;border-radius:24px;padding:4px 8px;color:var(--marker-color,var(--forest));font-size:.82rem;font-weight:700}
+.route-legend .icon {width:16px;height:16px}
+.route-place-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;max-height:240px;overflow:auto;list-style:none;margin:0;padding:2px}
+.route-place-list li {border:1px solid #dce6df;border-radius:10px;padding:8px}
+.route-place-list a {font-weight:700;text-decoration:underline}
+.map .marker.route-poi {background:var(--marker-color,var(--forest));width:30px;height:30px;z-index:1}
+.map .marker.route-poi:is(:hover,:focus-visible) {z-index:4}
+.map .marker.route-poi .icon {width:17px;height:17px}
+.map .marker.active-waypoint {background:var(--amber);color:var(--forest);z-index:3}
+:is(.route-poi,.route-legend li)[data-category="health"] {--marker-color:#9f2543}
+:is(.route-poi,.route-legend li)[data-category="stay"] {--marker-color:#30478d}
+:is(.route-poi,.route-legend li)[data-category="cafe"] {--marker-color:#794725}
+:is(.route-poi,.route-legend li)[data-category="food"] {--marker-color:#9b4017}
+:is(.route-poi,.route-legend li)[data-category="nature"] {--marker-color:#236644}
+:is(.route-poi,.route-legend li)[data-category="visit"] {--marker-color:#69478d}
 .peak-list {list-style:none;padding:0}
 .peak-list li {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .route-overlay {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}

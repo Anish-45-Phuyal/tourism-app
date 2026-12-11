@@ -32,6 +32,7 @@ const icons = {
   stay:'<path d="M3 19V5m18 14v-6H3m5 0V8h9a4 4 0 0 1 4 4m-16-2h1"/>',
   night:'<path d="M4 4h16l-8 9zM12 13v7m-4 1h8"/>',
   essentials:'<path d="m3 9 2 12h14l2-12Zm4 0 3-5m7 5-3-5M9 13v4m6-4v4"/>',
+  health:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
   fashion:'<path d="m8 4 4 2 4-2 5 4-3 4-2-1v10H8V11l-2 1-3-4z"/>',
   shops:'<path d="M4 10v11h16V10M3 10l2-6h14l2 6-3 2-3-2-3 2-3-2-3 2zM9 21v-6h6v6"/>',
   activities:'<path d="m13 2-4 9H3l5 3-2 8 6-6 6 6-2-8 5-3h-6z"/>',
@@ -208,7 +209,7 @@ function coordinates(lat,lon,zoom) {
   const scale = (2 ** zoom) * 256;
   return [(lon+180)/360*scale,(1-Math.asinh(Math.tan(adjusted))/Math.PI)/2*scale];
 }
-export function mapView(host, center, places, { small = false, radius = 5, onPick, onSelect, path = [], mapped = false } = {}) {
+export function mapView(host, center, places, { small = false, radius = 5, onPick, onSelect, path = [], mapped = false, nearby = [], active = -1, fit = [] } = {}) {
   host.innerHTML = '<div class="map' + (small ? ' small' : '') + '" aria-label="Map"><span class="map-key">' + esc(center.label || center.name || 'Map pin') + '</span><span class="map-offline" hidden>Map tiles unavailable · pins use real coordinates</span><a class="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>';
   const map = host.firstElementChild;
   let zoom = small ? 14 : radius > 50 ? 9 : radius > 20 ? 10 : radius > 9 ? 11 : 12;
@@ -220,8 +221,8 @@ export function mapView(host, center, places, { small = false, radius = 5, onPic
     if (!w || !h || map.dataset.width === String(w)) return;
     map.dataset.width = String(w);
     let [cx,cy] = coordinates(center.lat,center.lon,zoom);
-    if (path.length > 1) {
-      const projected = path.map(point => coordinates(point.lat,point.lon,0));
+    if (path.length > 1 || fit.length > 1) {
+      const projected = [...path,...fit].map(point => coordinates(point.lat,point.lon,0));
       const xs = projected.map(([x]) => x);
       const ys = projected.map(([,y]) => y);
       const left = Math.min(...xs),right = Math.max(...xs),top = Math.min(...ys),bottom = Math.max(...ys);
@@ -268,15 +269,30 @@ export function mapView(host, center, places, { small = false, radius = 5, onPic
     }
     const marker = document.createElement('span');
     marker.className = 'marker center';
-    marker.style.left = '50%';
-    marker.style.top = '50%';
+    const [centerX,centerY] = coordinates(center.lat,center.lon,zoom);
+    marker.style.left = (centerX-offsetX) + 'px';
+    marker.style.top = (centerY-offsetY) + 'px';
     marker.innerHTML = icon('pin');
     if (!path.length) map.append(marker);
+    for (const place of nearby.toReversed()) {
+      const [x,y] = coordinates(place.lat,place.lon,zoom);
+      if (x-offsetX < 8 || x-offsetX > w-8 || y-offsetY < 8 || y-offsetY > h-8) continue;
+      const link = document.createElement('a');
+      link.className = 'marker route-poi';
+      link.dataset.category = place.category;
+      link.href = '#place/' + place.id;
+      link.title = placeTypeLabel(place) + ': ' + place.name;
+      link.setAttribute('aria-label',link.title);
+      link.style.left = (x-offsetX) + 'px';
+      link.style.top = (y-offsetY) + 'px';
+      link.innerHTML = icon(place.category);
+      map.append(link);
+    }
     for (const [index,place] of places.entries()) {
       const [x,y] = coordinates(place.lat,place.lon,zoom);
       if (x-offsetX < 8 || x-offsetX > w-8 || y-offsetY < 8 || y-offsetY > h-8) continue;
       const link = document.createElement('a');
-      link.className = 'marker';
+      link.className = 'marker' + (index === active ? ' active-waypoint' : '');
       link.href = onSelect ? '#map' : '#place/' + place.id;
       link.setAttribute('aria-label',place.name);
       link.style.left = (x-offsetX) + 'px';
@@ -357,11 +373,11 @@ function card(place) {
     (place.sponsored ? '<span class="badge amber">Sponsored</span>' : place.demo ? '<span class="badge">Demo</span>' :
       place.district_guide ? '<span class="badge">District guide</span>' : place.editorial_rank ? '<span class="badge">Curated</span>' :
         place.osm_source ? '<span class="badge">Mapped place</span>' : '') +
-    '</div><div class="card-content"><p class="fine">' + esc(category(place.category)) + (place.verified_at ? ' &middot; Verified place' : '') +
+    '</div><div class="card-content"><p class="fine">' + esc(place.routeLabel || (place.category === 'health' ? placeTypeLabel(place) : category(place.category))) + (place.verified_at ? ' &middot; Verified place' : '') +
     '</p><h3>' + esc(place.name) + '</h3><div class="card-meta">' +
     (place.review_count ? '<span><span class="star">★</span> ' + place.rating.toFixed(1) + ' (' + place.review_count + ')</span>' :
       '<span>' + (place.editorial_rank || place.osm_source ? 'No reviews yet' : 'New') + '</span>') +
-    (place.stageDistance ? '<span>&middot; ' + esc(place.stageDistance) + ' from stage</span>' :
+    (place.stageDistance ? '<span>&middot; ' + esc(place.stageDistance) + '</span>' :
       state.position ? '<span>&middot; ' + distanceFromHere(place) + '</span>' :
       Number.isFinite(place.km) ? '<span>&middot; ' + place.km.toFixed(1) + ' km</span>' : '') +
     (open ? '<span>·</span>' + open : '') + '</div><p class="fine">' +
@@ -411,13 +427,31 @@ const directories = {
   food:{ category:'food',title:'Food & Dining',description:'Find restaurants, local eateries and hotels listed as places to eat.',
     search:'Find a place to eat',terms:'restaurants and dining hotels',plural:'dining places',suggest:'Suggest a place to eat' },
   essentials:{ category:'essentials',title:'Essentials',description:'Find Bhat-Bhateni branches, marts, groceries, pharmacies and everyday shops.',
-    search:'Find an essential shop',terms:'supermarkets, marts and grocery shops',plural:'essential shops',suggest:'Suggest an essential shop' }
+    search:'Find an essential shop',terms:'supermarkets, marts and grocery shops',plural:'essential shops',suggest:'Suggest an essential shop' },
+  healthcare:{ category:'health',title:'Healthcare',description:'Find listed hospitals and pharmacies by district.',
+    search:'Find a hospital or pharmacy',terms:'hospitals and pharmacies',plural:'healthcare facilities',suggest:'Suggest a healthcare facility' }
 };
 const directoryLink = (path,district,type) => '#' + path + (district || type ? '/' + encodeURIComponent(district || 'all') : '') +
   (type ? '/' + type : '');
 const directoryPath = category => Object.keys(directories).find(path => directories[path].category === category);
 const stayTypes = [['lodge','Lodges'],['resort','Resorts'],['hotel','Hotels'],['guest','Guesthouses & homestays'],['other','Other stays']];
 const foodTypes = [['hotel','Hotels listed for dining'],['eatery','Restaurants & other eateries']];
+const healthTypes = [['hospital','Hospitals'],['pharmacy','Pharmacies'],['other','Other healthcare']];
+function healthType(place) {
+  if (place.type) return place.type;
+  if (/^Mapped as (?:pharmacy|chemist)\b|\b(?:pharmacy|medical hall)\b|औषधि/iu.test(place.description + ' ' + place.name)) return 'pharmacy';
+  if (/\bhospital\b|अस्पताल/iu.test(place.name)) return 'hospital';
+  if (/health[\s-]*post|birth(?:ing)? cent(?:er|re)|स्वास्थ्य चौकी|स्वास्थ चौकी/iu.test(place.name)) return 'other';
+  return /^Mapped as hospital\b/i.test(place.description) ? 'hospital' : 'other';
+}
+export function placeTypeLabel(place) {
+  if (place.category === 'stay') return ({lodge:'Lodge',resort:'Resort',hotel:'Hotel',guest:'Guesthouse or homestay',other:'Stay'})[stayType(place)];
+  if (place.category === 'cafe') return /bakery/i.test(place.name + ' ' + place.description) ? 'Bakery' : 'Café';
+  if (place.category === 'health') return ({hospital:'Hospital',pharmacy:'Pharmacy',other:'Healthcare'})[healthType(place)];
+  if (place.category === 'essentials' && essentialsType(place) === 'pharmacy') return 'Pharmacy';
+  if (place.category === 'food' && foodType(place) === 'hotel') return 'Hotel dining';
+  return category(place.category);
+}
 const essentialsTypes = [['bhat','Bhat-Bhateni'],['mart','Supermarkets & marts'],['grocery','Groceries & fresh food'],
   ['pharmacy','Pharmacies'],['other','Other everyday shops']];
 const hotelName = name => /\bhotels?\b|होटल|होटेल/iu.test(name);
@@ -443,7 +477,7 @@ function directoryCard(place) {
   const map = place.maps || 'https://www.google.com/maps/search/?' +
     new URLSearchParams({api:'1',query:[place.name,place.address,place.district,'Nepal'].join(', ')});
   return '<article class="card branch-card"><div class="card-content"><p class="fine">' +
-    (place.officialBranch ? 'Bhat-Bhateni store directory' : 'Address listing') + '</p><h3>' +
+    (place.officialBranch ? 'Bhat-Bhateni store directory' : place.category === 'health' ? esc(placeTypeLabel(place)) + ' · address only' : 'Address listing') + '</p><h3>' +
     esc(place.name) + '</h3><p>' + esc(place.address) + '</p><div class="actions spacer"><a class="outline" href="' +
     esc(map) + '" target="_blank" rel="noopener">Find on Google Maps</a><a class="text-link" href="' +
     esc(place.source) + '" target="_blank" rel="noopener">' + (place.officialBranch ? 'Official branch page' : 'Listing source') +
@@ -454,24 +488,27 @@ async function districtDirectory(path,districtId,generation,initialType) {
   const isStay = path === 'stays';
   const isFood = path === 'food';
   const isEssentials = path === 'essentials';
-  const types = isStay ? stayTypes : isFood ? foodTypes : isEssentials ? essentialsTypes : null;
-  const classify = isStay ? stayType : isEssentials ? essentialsType : foodType;
+  const isHealth = path === 'healthcare';
+  const types = isStay ? stayTypes : isFood ? foodTypes : isEssentials ? essentialsTypes : isHealth ? healthTypes : null;
+  const classify = isStay ? stayType : isEssentials ? essentialsType : isHealth ? healthType : foodType;
   const selectedType = types?.some(([key]) => key === initialType) ? initialType : '';
   const districts = [...state.session.districts].sort((a,b) => a.district.localeCompare(b.district));
   const selected = districts.find(area => encodeURIComponent(area.district) === districtId);
-  async function loadEssentials(file) {
-    if (!isEssentials) return [];
+  async function loadAddresses(file,enabled) {
+    if (!enabled) return [];
     const response = await fetch('/data/' + file);
-    if (!response.ok) throw new Error('Essential shop listings are unavailable.');
+    if (!response.ok) throw new Error('Directory addresses are unavailable.');
     return response.json();
   }
-  const [places,scenes,branches,localShops] = await Promise.all([
+  const [places,scenes,branches,localShops,healthAddresses] = await Promise.all([
     api('/nepal?category=' + config.category), selected ? districtScenes() : {},
-    loadEssentials('bhat-bhateni-branches.json'),loadEssentials('essentials-local.json')
+    loadAddresses('bhat-bhateni-branches.json',isEssentials),loadAddresses('essentials-local.json',isEssentials),
+    loadAddresses('health-addresses.json',isHealth)
   ]);
   const entries = [
     ...branches.map(place => ({...place,officialBranch:true,city:place.address})),
     ...localShops.map(place => ({...place,addressOnly:true,city:place.address})),
+    ...healthAddresses.map(place => ({...place,category:'health',addressOnly:true,city:place.address})),
     ...places.filter(place => !place.demo && !place.district_guide &&
       (!isEssentials || !/^(?:bhat[\s-]*bhateni|भाट[\s-]*भटेनी)(?:\s|$)/iu.test(place.name)))
   ];
@@ -495,7 +532,7 @@ async function districtDirectory(path,districtId,generation,initialType) {
     venues.length.toLocaleString('en-NP') + (venues.length === 1 ? ' listing' : ' listings') + (state.position ? ' &middot; Straight-line distances' : '') +
     '</p></div></div>' + (isEssentials ? '<p class="fine">Bhat-Bhateni listings link to the <a class="text-link" href="https://www.bbsm.com.np/stores" target="_blank" rel="noopener">official store directory</a>. Upcoming branches are not counted.</p>' : '') + (venues.length ?
       '<div class="form form-grid"><label>' + esc(config.search) + '<input id="night-venue-search" type="search" placeholder="Name, town or district"></label>' +
-      (types ? select(isStay ? 'Stay type' : isEssentials ? 'Shop type' : 'Dining type','directory-type',[['',isStay ? 'All stays' : isEssentials ? 'All essential shops' : 'All dining places'],...types.map(([key,label]) =>
+      (types ? select(isStay ? 'Stay type' : isEssentials ? 'Shop type' : isHealth ? 'Facility type' : 'Dining type','directory-type',[['',isStay ? 'All stays' : isEssentials ? 'All essential shops' : isHealth ? 'All facilities' : 'All dining places'],...types.map(([key,label]) =>
         [key,label + ' (' + (typeCounts.get(key)?.length ?? 0) + ')'])],selectedType) : '') + '</div>' +
       '<p id="directory-result-count" class="fine" role="status"></p><div id="night-venues"></div><div>' + button('Show more','more-venues') + '</div>' :
       '<p class="empty">No ' + esc(config.plural) + ' are listed here yet.</p><div><a class="outline" href="https://www.google.com/maps/search/?' +
@@ -503,6 +540,7 @@ async function districtDirectory(path,districtId,generation,initialType) {
       '" target="_blank" rel="noopener">Search in Google Maps</a></div>') +
     '<div>' + button(config.suggest,'suggest-nightlife') + '</div>' +
     '<p class="fine">Counts are Roamly listings, not a complete registry. ' + (isStay ? 'Confirm availability and prices with the property. ' :
+      isHealth ? 'Confirm hours and services before traveling. Check the <a class="text-link" href="https://nhfr.mohp.gov.np/home" target="_blank" rel="noopener">Nepal Health Facility Registry</a> or the <a class="text-link" href="https://dams.dda.gov.np/manLogin/searchPharmacy" target="_blank" rel="noopener">Department of Drug Administration pharmacy search</a> for official records. ' :
       'Confirm hours with the venue before going. ') +
     'Map listings: <a class="text-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>.</p></section></div>';
   const districtSearch = main.querySelector('#night-district-search');

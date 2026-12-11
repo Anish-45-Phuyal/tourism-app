@@ -102,3 +102,16 @@ the featured peaks. Names and coordinates are orientation aids, not a
 list of permitted expeditions or instructions for climbing. The mountain
 workspace links to the Department of Tourism and Nepal Mountaineering
 Association for authoritative permit and peak information.
+
+## Healthcare
+
+The `health/` files contain named hospital, pharmacy and chemist features
+from the point and polygon POI layers of the same Geofabrik OpenStreetMap
+extract (ODbL). Polygon features use representative map coordinates; these
+are not surveyed entrances. The directory does not assert licensing,
+emergency capability, operating hours or stock.
+
+`health-addresses.json` supplements the map in Darchula using the district
+hospital's official website and the provincial report published by the Nick
+Simons Institute. These records are address-only and
+are not plotted on routes.

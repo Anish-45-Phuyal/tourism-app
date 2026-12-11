@@ -9,7 +9,11 @@ import { districtAt, nepalDistricts, nationwidePlaces } from './nepal-map.js';
 import { availableSlots, createPayment, receiveSandboxWebhook, sandboxEnabled, simulate } from './payments.js';
 import { routedJourney } from './trip-routing.js';
 
-const activeCategories = () => JSON.parse(setting('categories') || 'null') || categories;
+const activeCategories = () => {
+  const configured = JSON.parse(setting('categories') || 'null') || categories;
+  return configured.some(([key]) => key === 'health') ? configured :
+    [...configured,categories.find(([key]) => key === 'health')];
+};
 const activeAreas = () => [...new Map([...areas,...(JSON.parse(setting('areas') || '[]') || [])]
   .map(area => [area.label.toLowerCase(),area])).values()];
 const sixHours = 6 * 60 * 60 * 1000;
@@ -212,6 +216,21 @@ route('GET','/api/nepal', ctx => {
     query:str(ctx.url.searchParams.get('q'),120)
   });
 });
+function nearbyResults(places, category) {
+  const sorted = places.sort((a,b) => a.km - b.km || a.id - b.id);
+  const healthcareSources = new Set(sorted.filter(place => place.category === 'health' && place.osm_source).map(place => place.osm_source));
+  const seen = new Set();
+  const unique = sorted.filter(place => {
+    const source = place.osm_source;
+    if (place.category === 'essentials' && healthcareSources.has(source)) return false;
+    if (source && seen.has(source)) return false;
+    if (source) seen.add(source);
+    return true;
+  });
+  const groups = [...Map.groupBy(unique,place => place.category).values()];
+  const visible = category ? unique.slice(0,40) : groups.flatMap(group => group.slice(0,4));
+  return {total:unique.length,places:visible.sort((a,b) => a.km - b.km)};
+}
 route('GET','/api/trails/nearby', ctx => {
   const lat = number(ctx.url.searchParams.get('lat'),-90,90);
   const lon = number(ctx.url.searchParams.get('lon'),-180,180);
@@ -222,9 +241,46 @@ route('GET','/api/trails/nearby', ctx => {
   const places = all(statsSql + ` WHERE p.state='published' AND p.demo=0 AND p.district_guide=0
     AND p.lat BETWEEN ? AND ? AND (abs(p.lon-?)<=? OR abs(p.lon-?)>=360-?)
     AND (?='' OR p.category=?)`,lat-latDelta,lat+latDelta,lon,lonDelta,lon,lonDelta,category,category)
-    .map(place => ({...place,km:distance(lat,lon,place)})).filter(place => place.km <= radius)
-    .sort((a,b) => a.km - b.km || a.id - b.id);
-  return { total:places.length,places:places.slice(0,40) };
+    .map(place => ({...place,km:distance(lat,lon,place)})).filter(place => place.km <= radius);
+  return nearbyResults(places,category);
+});
+route('POST','/api/trails/corridor', ctx => {
+  throttle(ctx,'trail-corridor',40,60);
+  const { path } = ctx.body;
+  const category = str(ctx.body.category,36);
+  if (!Array.isArray(path) || path.length < 2 || path.length > 6000) fail(400,'Choose a mapped route.');
+  const points = path.map(point => ({lat:number(point?.lat,26,31),lon:number(point?.lon,79,89)}));
+  const radius = 2;
+  const latitudes = points.map(point => point.lat);
+  const longitudes = points.map(point => point.lon);
+  const east = 111.2 * Math.cos(points[0].lat * Math.PI / 180);
+  const north = 111.2;
+  const segments = points.slice(1).map((end,i) => {
+    const start = points[i];
+    const x = (end.lon - start.lon) * east, y = (end.lat - start.lat) * north;
+    return {start,x,y,squared:x*x+y*y,minX:Math.min(0,x)-radius,maxX:Math.max(0,x)+radius,
+      minY:Math.min(0,y)-radius,maxY:Math.max(0,y)+radius};
+  });
+  const places = all(statsSql + ` WHERE p.state='published' AND p.demo=0 AND p.district_guide=0
+    AND p.lat BETWEEN ? AND ? AND p.lon BETWEEN ? AND ? AND (?='' OR p.category=?)`,
+    Math.min(...latitudes)-0.02,Math.max(...latitudes)+0.02,Math.min(...longitudes)-0.023,Math.max(...longitudes)+0.023,category,category);
+  const nearby = [];
+  for (const place of places) {
+    let best = radius * radius;
+    let match = false;
+    for (const {start,x,y,squared,minX,maxX,minY,maxY} of segments) {
+      const px = (place.lon - start.lon)*east, py = (place.lat - start.lat)*north;
+      if (px < minX || px > maxX || py < minY || py > maxY) continue;
+      const along = squared ? Math.max(0,Math.min(1,(px*x+py*y)/squared)) : 0;
+      const offset = (px-along*x)**2+(py-along*y)**2;
+      if (offset <= best) {
+        best = offset;
+        match = true;
+      }
+    }
+    if (match) nearby.push({...place,km:Math.sqrt(best)});
+  }
+  return nearbyResults(nearby,category);
 });
 route('POST','/api/trip/stops', ctx => {
   const { ids } = ctx.body;
@@ -311,7 +367,7 @@ route('POST','/api/suggest', ctx => {
   const user = signed(ctx);
   throttle(ctx, 'suggest', 10, 600);
   const data = listing(ctx.body);
-  if (!['visit','nature','activities','night','stay','cafe','food','essentials'].includes(data.category)) fail(400, 'Choose a supported category for the place suggestion.');
+  if (!['visit','nature','activities','night','stay','cafe','food','essentials','health'].includes(data.category)) fail(400, 'Choose a supported category for the place suggestion.');
   if (duplicate(data)) fail(409, 'A nearby listing already has this name.');
   return transaction(() => {
     const id = insertPlace({ ...data, bookable: 0 }, user.id, null, 'review');
@@ -804,13 +860,13 @@ route('POST','/api/admin/refund/:id', ctx => {
 const root = resolve('public');
 const media = { '.json':'application/json; charset=utf-8', '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
   '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.ttf':'font/ttf','.woff2':'font/woff2','.webmanifest':'application/manifest+json' };
-async function readBody(req) {
+async function readBody(req,maxBytes = 24000) {
   if (!req.headers['content-type']?.startsWith('application/json')) fail(415,'Send JSON.');
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 24000) fail(413,'This request is too large.');
+    if (size > maxBytes) fail(413,'This request is too large.');
     chunks.push(chunk);
   }
   try {
@@ -837,7 +893,7 @@ const server = createServer(async (req,res) => {
       if (req.method !== 'GET') {
         const origin = process.env.ROAMLY_ORIGIN || ((process.env.ROAMLY_SECURE_COOKIES === '1' ? 'https://' : 'http://') + req.headers.host);
         if (req.headers.origin && req.headers.origin !== origin && (process.env.ROAMLY_ORIGIN || req.headers['sec-fetch-site'] !== 'same-origin')) fail(403,'This request must come from Roamly.');
-        ctx.body = await readBody(req);
+        ctx.body = await readBody(req,url.pathname === '/api/trails/corridor' ? 360000 : undefined);
         ctx.user = session(req);
       }
       return json(res,200,await endpoint.action(ctx));

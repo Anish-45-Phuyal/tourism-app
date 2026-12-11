@@ -139,7 +139,11 @@ test('every district is present on the map and has its own discoverable guide', 
   assert.ok(new Set(nationalCafes.map(place => place.district)).size >= 50);
   const mapped = national.filter(place => place.osm_source);
   assert.ok(mapped.length > 2000);
-  assert.equal(new Set(mapped.map(place => place.category)).size,10);
+  assert.equal(new Set(mapped.map(place => place.category)).size,11);
+  const health = national.filter(place => place.category === 'health' && place.osm_source);
+  const healthAddresses = JSON.parse(readFileSync(new URL('../public/data/health-addresses.json',import.meta.url),'utf8'));
+  assert.ok(health.length > 2800);
+  assert.equal(new Set([...health,...healthAddresses].map(place => place.district)).size,77);
   assert.ok(mapped.every(place => !place.review_count && districtAt(place.lat,place.lon)?.district === place.district));
   const nightlife = nationwidePlaces(places,{category:'night'}).filter(place => !place.demo && !place.district_guide);
   assert.ok(nightlife.length > 175);
