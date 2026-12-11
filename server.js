@@ -9,7 +9,7 @@ import { districtAt, nepalDistricts, nationwidePlaces } from './nepal-map.js';
 import { availableSlots, createPayment, receiveSandboxWebhook, sandboxEnabled, simulate } from './payments.js';
 import { routedJourney } from './trip-routing.js';
 import { fashionAddresses } from './fashion-catalog.js';
-import { bankingDirectory } from './banking-catalog.js';
+import { bankingDirectory, bankingLocalities, withBankingLocalities } from './banking-catalog.js';
 
 const activeCategories = () => {
   const configured = JSON.parse(setting('categories') || 'null') || categories;
@@ -206,22 +206,27 @@ route('GET','/api/discover', ctx => {
     open: ctx.url.searchParams.get('open') === '1',
     priorCount: preview ? integer(ctx.url.searchParams.get('prior') ?? setting('priorCount'),1,100) : Number(setting('priorCount'))
   };
-  const response = rank(all(statsSql + " WHERE p.state='published'"), options);
+  const atmsOnly = options.category === 'banking' && ctx.url.searchParams.get('service') === 'atm';
+  const response = rank(all(statsSql + " WHERE p.state='published'" +
+    (atmsOnly ? " AND p.category='banking' AND p.description IN ('Mapped as ATM in OpenStreetMap.','ATM location published by the bank.')" : '')),options);
   if (preview) return response;
   run("INSERT INTO activity (kind,city,query,results) VALUES ('search',?,?,?)", str(ctx.url.searchParams.get('area'), 80),
     options.query || options.category, response.top.length + response.rest.length);
   return { ...response,district:districtAt(options.lat,options.lon)?.district || null };
 });
 route('GET','/api/nepal', ctx => {
-  return nationwidePlaces(all(statsSql + " WHERE p.state='published' AND p.sponsored=0"),{
+  const category = str(ctx.url.searchParams.get('category'),40);
+  const places = nationwidePlaces(all(statsSql + " WHERE p.state='published' AND p.sponsored=0"),{
     province:str(ctx.url.searchParams.get('province'),40),
     district:str(ctx.url.searchParams.get('district'),70),
-    category:str(ctx.url.searchParams.get('category'),40),
+    category,
     query:str(ctx.url.searchParams.get('q'),120)
   });
+  return category === 'banking' ? withBankingLocalities(places) : places;
 });
 route('GET','/api/fashion-addresses', ctx => fashionAddresses(str(ctx.url.searchParams.get('district'),70)));
 route('GET','/api/banking-directory', ctx => bankingDirectory(str(ctx.url.searchParams.get('district'),70)));
+route('GET','/api/banking-localities', ctx => bankingLocalities(str(ctx.url.searchParams.get('district'),70)));
 function nearbyResults(places, category) {
   const sorted = places.sort((a,b) => a.km - b.km || a.id - b.id);
   const healthcareSources = new Set(sorted.filter(place => place.category === 'health' && place.osm_source).map(place => place.osm_source));

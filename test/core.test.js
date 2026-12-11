@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rank, openNow, areas, distinctAttractions } from '../discovery.js';
 import { fashionAddresses } from '../fashion-catalog.js';
-import { bankingDirectory } from '../banking-catalog.js';
+import { bankingDirectory, bankingLocalities, withBankingLocalities } from '../banking-catalog.js';
 import { directionsUrl, distance } from '../public/distance.js';
 import { newTotpSecret, passwordHash, totp, verifyPassword, verifyTotp } from '../auth.js';
 
@@ -24,7 +24,9 @@ after(() => {
 test('banking register has unique office codes and sourced ATM coverage in all districts',async () => {
   const {entries,institutions} = await bankingDirectory();
   const offices = entries.filter(place => place.code);
-  const atms = all("SELECT district,lat,lon,osm_source,website FROM places WHERE category='banking'");
+  const atms = all(`SELECT district,lat,lon,osm_source,website FROM places
+    WHERE category='banking' AND state='published' AND description IN
+    ('Mapped as ATM in OpenStreetMap.','ATM location published by the bank.')`);
   assert.equal(institutions.filter(([, ,group]) => group.includes('Class A')).length,20);
   assert.equal(new Set(offices.map(place => place.code)).size,offices.length);
   assert.equal(new Set(offices.map(place => place.district)).size,77);
@@ -34,6 +36,24 @@ test('banking register has unique office codes and sourced ATM coverage in all d
   const sunsari = await bankingDirectory('Sunsari');
   assert.ok(sunsari.entries.some(place => place.code === '11001016'));
   assert.ok(sunsari.entries.every(place => place.district === 'Sunsari' && !Object.hasOwn(place,'lat')));
+});
+
+test('banking geography covers all local levels and resolves mapped and address-only records in Itahari',async () => {
+  const {levels} = await bankingLocalities();
+  assert.equal(levels.length,753);
+  assert.equal(new Set(levels.map(area => area.district)).size,77);
+  const sunsari = await bankingLocalities('Sunsari');
+  assert.equal(sunsari.levels.length,12);
+  const itahari = sunsari.levels.find(area => area.name.startsWith('Itahari'));
+  assert.ok(itahari?.lat && itahari?.lon);
+  assert.ok(sunsari.settlements.some(place => place.name === 'Tarahara' && place.localityCode === itahari.code));
+  const banks = all("SELECT district,lat,lon FROM places WHERE category='banking' AND state='published' AND description='Bank location mapped in OpenStreetMap.'");
+  assert.ok(banks.length > 5800);
+  const mapped = await withBankingLocalities(banks.filter(place => place.district === 'Sunsari'));
+  assert.ok(mapped.some(place => place.localityCode === itahari.code));
+  const {entries} = await bankingDirectory('Sunsari');
+  assert.ok(entries.some(place => place.type === 'atm' && place.localityCode === itahari.code && place.institution === 'Prabhu Bank'));
+  assert.equal(get("SELECT COUNT(*) count FROM places WHERE name LIKE '%Shivagunj' AND district='Sunsari' AND state='published'").count,0);
 });
 
 test('fashion has sourced shops in every district and includes mapped footwear',async () => {

@@ -147,6 +147,34 @@ point retains its source URL. ATM records with no usable pin are kept in
 The list is not a live network inventory, nor does a listing confirm cash,
 opening hours, or public access.
 
+`banking/mapped-banks-*.json` imports named `bank` features from the same
+OpenStreetMap POI layers. These are independently mapped locations, not
+guessed coordinates for the regulator's branch addresses. Both sources
+remain searchable, so some branches occur as both a pin and a register entry.
+
+`banking/local-levels.json` takes the 753 local-level codes and names from
+the [government Nepal Administrative Location code system](https://fhir.digitalhealth.gov.np/core/en/CodeSystem-nepal-administrative-location.html).
+`banking/settlements-*.json` contains named city, town, village, hamlet and
+suburb POIs from the Geofabrik OpenStreetMap places layer (ODbL). It is not
+an exhaustive settlement register. Municipality assignments for mapped pins
+and settlements use matched local-level boundaries from
+[YoungInnovations/Open Knowledge Nepal](https://github.com/younginnovations/nepal-locallevel-map)
+and [Nepal Admin Geospatial](https://github.com/Kapildev2019/Nepal-Admin-Geospatial);
+unmatched or ambiguous points are left without a municipality assignment.
+Address-only records are matched by locality name, not geocoded.
+Tarahara's search center uses the published coordinates of the
+[regional agricultural research station](https://rarstarahara.gov.np/sites/default/files/2020-02/RS4943_RARS_Tarhara_073_74.pdf#page=17),
+not a bank or ATM pin.
+
+Sunsari ATM addresses supplement the mapped catalog using the official
+[Prabhu](https://www.prabhubank.com/atms), [Sanima](https://www.sanimabank.com/know-us/atms),
+and [Global IME](https://www.globalimebank.com/atm/) directories. The old
+Shivagunj pin was removed because it disagreed with the operator's Jhapa
+address; the ATM remains listed by address in Jhapa.
+
+Google Maps search and directions URLs open the user's map. No Google place
+results or coordinates are harvested or stored in this catalog.
+
 ## Mountains
 
 `nepal-peaks.json` contains named peaks from the natural point layer of
