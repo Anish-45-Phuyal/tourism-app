@@ -522,6 +522,7 @@ export function placeTypeLabel(place) {
   if (place.category === 'health') return ({hospital:'Hospital',pharmacy:'Pharmacy',other:'Healthcare'})[healthType(place)];
   if (place.category === 'fashion') return ({clothes:'Clothing & fancy store',shoes:'Footwear',accessories:'Jewellery & accessories',tailor:'Fabric & tailoring'})[fashionType(place)];
   if (place.category === 'banking') return ({branch:'Bank branch',counter:'Extension counter',office:'Bank office',atm:'ATM'})[bankingType(place)];
+  if (place.category === 'night') return ({club:'Nightclub',pub:'Pub',bar:'Bar or lounge',other:'Nightlife'})[nightlifeType(place)] || 'Nightlife';
   if (place.category === 'essentials' && essentialsType(place) === 'pharmacy') return 'Pharmacy';
   if (place.category === 'food' && foodType(place) === 'hotel') return 'Hotel dining';
   return category(place.category);
@@ -568,11 +569,11 @@ function directoryCard(place) {
   }
   const map = place.maps || 'https://www.google.com/maps/search/?' +
     new URLSearchParams({api:'1',query:[...new Set([place.name,place.address,place.city,place.district,'Nepal'].filter(Boolean))].join(', ')});
-  const addressRoute = place.category === 'banking' ? 'https://www.google.com/maps/dir/?' +
+  const addressRoute = ['banking','night'].includes(place.category) ? 'https://www.google.com/maps/dir/?' +
     new URLSearchParams({api:'1',destination:[place.name,place.address,place.district,'Nepal'].join(', ')}) : '';
   return '<article class="card branch-card"><div class="card-image">' + placeArtwork(place) +
     '</div><div class="card-content"><p class="fine">' +
-    (place.officialBranch ? 'Bhat-Bhateni store directory' : ['health','fashion','banking'].includes(place.category) ? esc(placeTypeLabel(place)) + ' · address only' : 'Address listing') + '</p><h3>' +
+    (place.officialBranch ? 'Bhat-Bhateni store directory' : ['health','fashion','banking','night'].includes(place.category) ? esc(placeTypeLabel(place)) + ' · address only' : 'Address listing') + '</p><h3>' +
     esc(place.name) + '</h3><p>' + esc(place.category === 'night' && !place.address.toLowerCase().includes(place.city.toLowerCase()) ?
       place.address + ', ' + place.city : place.address) + '</p><div class="actions spacer"><a class="outline" href="' +
     esc(map) + '" target="_blank" rel="noopener">Find on Google Maps</a><a class="text-link" href="' +
@@ -900,15 +901,21 @@ async function discoveryPage(page, generation) {
   const [result,scenes] = await Promise.all([api('/discover?' + params),districtScenes()]);
   const district = state.area.district || result.district;
   const showFashionAddresses = state.category === 'fashion' && !state.open && Boolean(district);
-  const [fashion,sunsari] = showFashionAddresses ? await Promise.all([
-    api('/fashion-addresses?' + new URLSearchParams({district})),loadAddresses('sunsari-addresses.json',district === 'Sunsari')
-  ]) : [[],[]];
+  const [fashion,sunsari,nightlife] = await Promise.all([
+    showFashionAddresses ? api('/fashion-addresses?' + new URLSearchParams({district})) : [],
+    loadAddresses('sunsari-addresses.json',showFashionAddresses && district === 'Sunsari'),
+    loadAddresses('nightlife-addresses.json',state.category === 'night' && Boolean(district))
+  ]);
   if (generation !== currentRender) return;
   const display = [...result.top,...result.rest,...result.sponsored];
   const displayedNames = new Set(display.map(venueKey));
   const query = state.query.toLowerCase();
   const districtFashion = [...fashion,...sunsari].filter(place => place.category === 'fashion' && place.district === district &&
     !displayedNames.has(venueKey(place)) && [place.name,place.city,place.address].some(value => value.toLowerCase().includes(query)));
+  const localNightlife = nightlife.filter(place => place.district === district &&
+    !displayedNames.has(venueKey({...place,category:'night'})) &&
+    [place.name,place.city,place.address].some(value => value.toLowerCase().includes(query)))
+    .sort((a,b) => Number(b.city === state.area.name) - Number(a.city === state.area.name));
   const featured = state.session.featured;
   const collection = !state.category && !state.query && featured?.name ?
     [...result.top,...result.rest].filter(place => place.category === featured.category).slice(0,4) : [];
@@ -933,7 +940,9 @@ async function discoveryPage(page, generation) {
       esc(directories[categoryDirectory].title) + ' in all 77 districts</a></div>' : '') +
     '<section aria-labelledby="top-title"><div class="section-head"><div><h2 id="top-title">' + esc(filterTitle) +
     '</h2><p>Within ' + state.radius + ' km · straight-line distance</p></div>' + (result.top.length < 5 ? expansion() : '') + '</div>' +
-    (page === 'map' ? '<div id="map-journey"></div>' : result.top.length ? cards(result.top) : '<p class="empty">No nearby places match these filters.</p>') +
+    (page === 'map' ? '<div id="map-journey"></div>' : result.top.length ? cards(result.top) :
+      '<p class="empty">' + (state.open ? 'No mapped places within this radius are listed as open now.' :
+        localNightlife.length ? 'No mapped venues match this radius. See address listings below.' : 'No nearby places match these filters.') + '</p>') +
     '</section><div class="filters"><button id="open-now" class="chip ' + (state.open ? 'on' : '') + '" aria-pressed="' + state.open + '">Open now</button>' +
     (state.query ? button('Clear search','clear-search','ghost') : '') +
     (state.radius !== state.session.radius ? button('Reset radius','reset-radius','ghost') : '') +
@@ -947,7 +956,12 @@ async function discoveryPage(page, generation) {
     (districtFashion.length ? '<section class="spacer"><div class="section-head"><div><h2>More fashion shops in ' + esc(district) +
     '</h2><p>Address listings · not filtered by distance</p></div><a class="outline" href="' + directoryLink('fashion',district) +
     '">See all district shops</a></div><div class="cards">' + districtFashion.slice(0,12).map(place =>
-      directoryCard({...place,addressOnly:true})).join('') + '</div></section>' : '');
+      directoryCard({...place,addressOnly:true})).join('') + '</div></section>' : '') +
+    (localNightlife.length ? '<section class="spacer" aria-labelledby="night-address-title"><div class="section-head"><div>' +
+      '<h2 id="night-address-title">Clubs &amp; pubs in ' + esc(district) + '</h2>' +
+      '<p>Address listings · not filtered by distance or Open now. Check hours with the venue.</p></div>' +
+      '<a class="outline" href="' + directoryLink('nightlife',district) + '">See district nightlife</a></div><div class="cards">' +
+      localNightlife.slice(0,12).map(place => directoryCard({...place,category:'night',addressOnly:true})).join('') + '</div></section>' : '');
   if (page === 'map') mapJourney(main.querySelector('#map-journey'),display.slice(0,80),() => generation === currentRender);
   const categoryBar = main.querySelector('.categories');
   const activeCategory = categoryBar.querySelector('[aria-pressed=true]');
