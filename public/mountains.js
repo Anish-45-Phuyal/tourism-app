@@ -229,7 +229,7 @@ export async function mountainPage(id,current) {
   const stages = route.stages.map(pointFor);
   let index = activeStage[route.id] ?? 0;
   main.innerHTML = districtBanner(scenes[route.district],'Mountains & Treks','Plan your approach, browse trekking stages and find supplies.',
-    '<div class="actions spacer"><a class="outline" href="#map">Nearby map</a><a class="outline" href="#nepal">District atlas</a></div>') +
+    '<div class="actions spacer"><a class="outline" href="#explore">Back to Explore</a><a class="outline" href="#map">Nearby map</a><a class="outline" href="#nepal">District atlas</a></div>') +
     '<div class="trail-layout spacer"><aside class="panel stack"><h2>Choose a trek</h2><nav class="trail-list" aria-label="Trekking routes">' +
     treks.map(item => '<a href="#mountains/' + item.id + '"' + (item === route ? ' aria-current="page"' : '') + '><strong>' +
       esc(item.name) + '</strong><span>' + esc(item.region + ' · ' + item.days) + '</span></a>').join('') +

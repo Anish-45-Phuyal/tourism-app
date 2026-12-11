@@ -20,6 +20,7 @@ let locPending = false;
 let routeMode = '';
 
 const icons = {
+  mountains:'<path d="m2 19 8-14 5 8 2-3 5 9H2Z"/><path d="m7 10 3 2 2-3"/>',
   explore:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
   map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
   saved:'<path d="M6 4h12v17l-6-4-6 4z"/>',
@@ -931,7 +932,8 @@ async function discoveryPage(page, generation) {
     (!savedLocal('askedLocation') && state.area.name === 'Kathmandu' ?
       '<div class="location-banner"><span>' + esc(state.session.onboarding || 'Use your current location to explore nearby.') + '</span>' +
       button('Use my location','first-location') + '</div>' : '') +
-    '<nav class="categories" aria-label="Place categories">' + [['','All', '', ''],...state.session.categories].map(([key,label]) =>
+    '<nav class="categories" aria-label="Place categories">' + [['','All'],['mountains','Mountains & Treks'],...state.session.categories].map(([key,label]) =>
+      key === 'mountains' ? '<a class="category-link" href="#mountains">' + icon(key) + esc(label) + '</a>' :
       '<button type="button" data-category="' + esc(key) + '" aria-pressed="' + (state.category === key) + '">' + icon(key || 'explore') + esc(label) + '</button>').join('') +
     '</nav>' + (categoryDirectory ? '<div class="actions spacer">' +
       (district ? '<a class="outline" href="' + directoryLink(categoryDirectory,district) + '">' +
