@@ -1,9 +1,9 @@
-const version = 'roamly-shell-v20';
-const shell = ['/', '/styles.css', '/app.js', '/dashboard.js', '/distance.js', '/nepal-atlas.js', '/trip.js', '/trip-model.js',
+const version = 'roamly-shell-v21';
+const shell = ['/', '/styles.css', '/app.js', '/showcase.js', '/dashboard.js', '/distance.js', '/nepal-atlas.js', '/trip.js', '/trip-model.js',
   '/mountains.js', '/trail-catalog.js', '/data/nepal-peaks.json', '/data/nepal-districts.json', '/data/district-scenes.json',
   '/data/bhat-bhateni-branches.json', '/data/essentials-local.json', '/data/health-addresses.json',
-  '/data/nightlife-addresses.json', '/data/sunsari-addresses.json',
-  '/brand/icon.svg', '/app.webmanifest', '/images/trail.webp'];
+  '/data/nightlife-addresses.json', '/data/sunsari-addresses.json', '/data/showcase-photos.json',
+  '/brand/icon.svg', '/app.webmanifest', '/images/trail.webp', '/images/stupa.webp', '/images/food.webp', '/images/cafe.webp', '/images/market.webp'];
 self.addEventListener('install', event => event.waitUntil(caches.open(version).then(cache => cache.addAll(shell))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys =>
   Promise.all(keys.filter(key => key.startsWith('roamly-shell-') && key !== version).map(key => caches.delete(key)))

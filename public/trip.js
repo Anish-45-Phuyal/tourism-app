@@ -1,4 +1,4 @@
-import { action, api, button, check, esc, findAction, input, locate, main, select, state, toast } from './app.js';
+import { action, api, button, check, esc, findAction, input, locate, main, placeArtwork, select, state, toast } from './app.js';
 import { directionsUrl } from './distance.js';
 import { buildSuggestion, estimateLegs, planLegs, travelModes, tripTypes, visitMinutes } from './trip-model.js';
 
@@ -73,8 +73,8 @@ export async function tripPage(current) {
         '<p class="fine">' + (picks.length > 1 ? 'About ' + duration(travel) + ' ' + modeLabel + ' between stops &middot; ' : '') +
         duration(visits) + ' at stops</p>' +
         '<ol class="trip-suggested">' + picks.map(place =>
-          '<li><a class="text-link" href="#place/' + place.id + '">' + esc(place.name) + '</a>' +
-          ' &middot; ' + (place.minutes ? duration(place.minutes) + ' visit' : 'Overnight stop') + '</li>').join('') + '</ol>' +
+          '<li><div class="trip-stop-overview">' + placeArtwork(place) + '<span><a class="text-link" href="#place/' + place.id + '">' + esc(place.name) + '</a>' +
+          ' &middot; ' + (place.minutes ? duration(place.minutes) + ' visit' : 'Overnight stop') + '</span></div></li>').join('') + '</ol>' +
         (picks.length < template[2].length ? '<p class="fine">Some categories have no listed stops near this plan.</p>' : '') +
         '<div>' + button('Add suggested stops','use-suggestion') + '</div>' :
         '<p>No listed stops for this trip style in ' + esc(district) + '. Try another style or district.</p>';
@@ -168,9 +168,9 @@ export async function tripPage(current) {
           clock += estimates[index]?.minutes || 0;
           const arrival = timeLabel(clock);
           clock += visitMinutes(stop);
-          return '<li><div class="stack"><h3>' + (stop.unavailable ? esc(stop.name) :
+          return '<li><div class="stack"><div class="trip-stop-overview">' + (stop.unavailable ? '' : placeArtwork(stop)) + '<div><h3>' + (stop.unavailable ? esc(stop.name) :
             '<a class="text-link" href="#place/' + Number(stop.id) + '">' + esc(stop.name) + '</a>') +
-            '</h3><p class="muted">' + esc(stop.city) + (stop.unavailable ? ' &middot; No longer listed' : '') + '</p>' +
+            '</h3><p class="muted">' + esc(stop.city) + (stop.unavailable ? ' &middot; No longer listed' : '') + '</p></div></div>' +
             legContent(legs[index],index) + (!incomplete ? '<p class="fine">Arrive about ' + arrival + '</p>' : '') +
             '</div><div class="actions trip-stop-actions">' +
             input('Visit minutes','visit-' + index,'number',visitMinutes(stop),'min="0" max="720" step="1" required') +

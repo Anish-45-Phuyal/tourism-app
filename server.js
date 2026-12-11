@@ -291,7 +291,7 @@ route('POST','/api/trip/stops', ctx => {
   if (!Array.isArray(ids) || ids.length > 25 || !ids.every(id => Number.isSafeInteger(id) && id > 0)) {
     fail(400,'Choose up to 25 places.');
   }
-  return ids.map(id => get(`SELECT id,name,city,lat,lon FROM places WHERE state='published' AND id=
+  return ids.map(id => get(`SELECT id,name,city,lat,lon,category,district,photo,demo,district_guide FROM places WHERE state='published' AND id=
     coalesce((SELECT destination FROM listing_aliases WHERE source=?),?)`,id,id) || null);
 });
 route('POST','/api/trip/route', async ctx => {

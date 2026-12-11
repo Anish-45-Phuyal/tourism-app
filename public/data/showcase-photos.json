@@ -1,0 +1,149 @@
+{
+  "surkhet-clock": {
+    "image": "/images/showcase/surkhet-clock.webp",
+    "author": "Krish Dulal",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ghantaghar@surkhet.JPG"
+  },
+  "dharan-clock": {
+    "image": "/images/showcase/dharan-clock.webp",
+    "author": "Bijay Shah",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ghanta_Ghar_Dharan_During_Diwali.jpg"
+  },
+  "kathmandu-clock": {
+    "image": "/images/showcase/kathmandu-clock.webp",
+    "author": "\"shansubba\"",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Ghanta_Ghar_Kathmandu_(Clock_Tower).jpg"
+  },
+  "birgunj-clock": {
+    "image": "/images/showcase/birgunj-clock.webp",
+    "author": "Junu131",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Clock_Tower_Birgunj.JPG"
+  },
+  "garden-of-dreams": {
+    "image": "/images/showcase/garden-of-dreams.webp",
+    "author": "Krish Dulal",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Garden_of_Dreams_02.jpg"
+  },
+  "barahakshetra": {
+    "image": "/images/showcase/barahakshetra.webp",
+    "author": "Rajesh Dhungana",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Barahakshetra_Baraha_Dharan_Sunsari_Koshi_Nepal_Rajesh_Dhungana_(10).jpg"
+  },
+  "hotel-room": {
+    "image": "/images/showcase/hotel-room.webp",
+    "author": "Santeri Viinamäki",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Hotel_room_20170601.jpg"
+  },
+  "nightlife": {
+    "image": "/images/showcase/nightlife.webp",
+    "author": "Shixart1985",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Modern_bar_interior_featuring_a_wide_selection_of_spirits.jpg"
+  },
+  "fashion": {
+    "image": "/images/showcase/fashion.webp",
+    "author": "Christopher J. Fynn",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Clothes_shop,_Diktel,_Nepal.jpg"
+  },
+  "pharmacy": {
+    "image": "/images/showcase/pharmacy.webp",
+    "author": "User:Mattes",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Hospital_Pharmacy.JPG"
+  },
+  "grocery": {
+    "image": "/images/showcase/grocery.webp",
+    "author": "Wonderlane",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kathmandu_grocery_store.jpg"
+  },
+  "activities": {
+    "image": "/images/showcase/activities.webp",
+    "author": "Kamalbeloved",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Paragliding_in_Pokhara.jpg"
+  },
+  "bank": {
+    "image": "/images/showcase/bank.webp",
+    "author": "h4zrdo5",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Nepal_Bank_Limited.jpg"
+  },
+  "atm": {
+    "image": "/images/showcase/atm.webp",
+    "author": "redspotted from London, UK",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:ATM_keypad_1-4_-_Flickr_-_redspotted.jpg"
+  },
+  "dantakali": {
+    "image": "/images/showcase/dantakali.webp",
+    "author": "Gunjan Raj Giri",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Dantakali_dharan.jpg"
+  },
+  "buddha-subba": {
+    "image": "/images/showcase/buddha-subba.webp",
+    "author": "Krish Dulal",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Budhasubba.jpg"
+  },
+  "bhat-koteshwor": {
+    "image": "/images/showcase/bhat-koteshwor.webp",
+    "author": "Gaurav Dhwaj Khadka",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bhat-Bhateni_Supermarket_and_Departmental_Store.jpg"
+  },
+  "dwarikas-hotel": {
+    "image": "/images/showcase/dwarikas-hotel.webp",
+    "author": "BhattaraiAbhishek",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Dwarika%C2%B4s_hotel_kathmandu.jpg"
+  },
+  "hotel-shanker": {
+    "image": "/images/showcase/hotel-shanker.webp",
+    "author": "Super cool75",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Shanker.jpg"
+  },
+  "bir-hospital": {
+    "image": "/images/showcase/bir-hospital.webp",
+    "author": "Bijay Chaurasia",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bir_Hospital,_Kathmandu_Nepal_01.jpg"
+  },
+  "yak-yeti": {
+    "image": "/images/showcase/yak-yeti.webp",
+    "author": "Gaurav Dhwaj Khadka",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Lights_on_Lal_Darbar.jpg"
+  }
+}

@@ -33,8 +33,10 @@ On macOS/Linux, use `cp .env.example .env` and replace `npm.cmd` with `npm`.
 The seed command is optional and safe to repeat. The database lives at
 `data/roamly.sqlite` by default. Each startup applies pending SQL migrations
 from `migrations/` before accessing data. Back up the database before replacing
-it or running upgrades. Photos are entered as links. Demo photography is
-illustrative and the demo cards and ratings are labeled.
+it or running upgrades. Listing cards and details show a sourced place photo
+where available, or a labeled category image. Venue photos can also be entered
+as links. The in-app **Photo credits** page lists the photographers and
+licenses for the sourced images. Demo photography remains illustrative.
 
 ## Try the main journeys
 

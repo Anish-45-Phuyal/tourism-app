@@ -3,6 +3,7 @@ import { businessPage, adminPage } from './dashboard.js';
 import { directionsUrl, distance } from './distance.js';
 import { saveTrip, tripPage, tripStops } from './trip.js';
 import { mapJourney, mountainPage } from './mountains.js';
+import { showcaseFor } from './showcase.js';
 
 export const main = document.querySelector('#main');
 const modal = document.querySelector('#modal');
@@ -364,9 +365,51 @@ function welcomePage(register = false) {
     go(commandRoles.includes(state.session.user?.role) ? 'admin' : 'explore');
   });
 }
-function placeArtwork(place, className = '') {
-  return (place.editorial_rank || place.osm_source) && !place.photo ? '<div class="destination-art ' + className + '">' + icon(place.category) +
-    '<span>' + esc(place.province) + '</span></div>' : '<img class="' + className + '" loading="lazy" alt="" src="' + photo(place.photo) + '">';
+let showcasePhotos = {};
+let showcaseScenes = {};
+
+function showcaseCredit(image) {
+  return image.source ? 'Adapted photo: <a href="' + esc(image.source) + '" target="_blank" rel="noopener">' +
+    esc(image.author) + '</a> · <a href="' + esc(image.licenseUrl) + '" target="_blank" rel="noopener">' + esc(image.license) + '</a>' : '';
+}
+
+export function placeArtwork(place, detail = false) {
+  const image = showcaseFor(place,showcasePhotos,showcaseScenes);
+  const fallback = image.fallback?.image || '';
+  const description = image.kind === 'place' && detail ? place.name : '';
+  return '<figure class="place-showcase' + (detail ? ' showcase-detail' : '') + '" data-photo-kind="' + image.kind +
+    '"><div class="showcase-media"><img loading="' + (detail ? 'eager' : 'lazy') + '" decoding="async" alt="' +
+    esc(description) + '" src="' + esc(image.image) + '" data-showcase-fallback="' + esc(fallback) +
+    '"><span class="showcase-label">' + esc(image.label) + '</span></div>' +
+    (detail && image.source ? '<figcaption class="fine showcase-credit">' + showcaseCredit(image) + '</figcaption>' : '') + '</figure>';
+}
+
+document.addEventListener('error',event => {
+  const image = event.target;
+  if (!image.matches?.('[data-showcase-fallback]')) return;
+  const container = image.closest('.place-showcase');
+  const label = container.querySelector('.showcase-label');
+  const fallback = image.dataset.showcaseFallback;
+  container.querySelector('.showcase-credit')?.remove();
+  image.alt = '';
+  if (fallback) {
+    image.dataset.showcaseFallback = '';
+    container.dataset.photoKind = 'example';
+    label.textContent = 'Category image';
+    image.src = fallback;
+  } else {
+    image.hidden = true;
+    container.dataset.photoKind = 'missing';
+    label.textContent = 'Photo unavailable';
+  }
+},true);
+
+function photoCreditsPage() {
+  const images = [...Object.values(showcasePhotos),...Object.values(showcaseScenes)];
+  main.innerHTML = '<section class="panel stack"><h1>Photo credits</h1>' +
+    '<p>Place photos depict the named location. Category images are examples, not photos of that specific listing.</p>' +
+    '<ul class="showcase-credits-list">' + images.map(image => '<li>' + esc(image.landmark || decodeURIComponent(
+      image.source.split('/').at(-1).replace(/^File:/,'').replaceAll('_',' '))) + ' — ' + showcaseCredit(image) + '</li>').join('') + '</ul></section>';
 }
 function card(place) {
   const open = place.open === null || place.open === undefined ? '' : '<span class="' + (place.open ? 'open' : '') + '">' + (place.open ? 'Open now' : 'Closed now') + '</span>';
@@ -515,7 +558,8 @@ function directoryCard(place) {
   if (!place.officialBranch && !place.addressOnly) return card(place);
   const map = place.maps || 'https://www.google.com/maps/search/?' +
     new URLSearchParams({api:'1',query:[...new Set([place.name,place.address,place.city,place.district,'Nepal'].filter(Boolean))].join(', ')});
-  return '<article class="card branch-card"><div class="card-content"><p class="fine">' +
+  return '<article class="card branch-card"><div class="card-image">' + placeArtwork(place) +
+    '</div><div class="card-content"><p class="fine">' +
     (place.officialBranch ? 'Bhat-Bhateni store directory' : ['health','fashion','banking'].includes(place.category) ? esc(placeTypeLabel(place)) + ' · address only' : 'Address listing') + '</p><h3>' +
     esc(place.name) + '</h3><p>' + esc(place.category === 'night' && !place.address.toLowerCase().includes(place.city.toLowerCase()) ?
       place.address + ', ' + place.city : place.address) + '</p><div class="actions spacer"><a class="outline" href="' +
@@ -885,7 +929,7 @@ async function placePage(id,generation) {
   const categoryDirectory = directoryPath(place.category);
   const back = categoryDirectory ? directoryLink(categoryDirectory,place.district) : place.editorial_rank || place.osm_source ? '#nepal' : '#explore';
   main.innerHTML = '<a class="text-link" href="' + back + '">← ' + (categoryDirectory ? esc(directories[categoryDirectory].title) : 'Back to Explore') +
-    '</a><div class="spacer">' + placeArtwork(place,'detail-photo') + '</div>' +
+    '</a><div class="spacer">' + placeArtwork(place,true) + '</div>' +
     '<div class="detail-summary"><div class="row"><span class="badge">' + esc(category(place.category)) + '</span>' +
     (place.verified_at ? '<span class="badge">Verified place</span>' : '') +
     (place.demo ? '<span class="badge amber">Demo listing</span>' : '') + (place.sponsored ? '<span class="badge amber">Sponsored</span>' : '') +
@@ -1142,6 +1186,7 @@ export async function render() {
       await nepalPage(generation);
     }
     else if (page === 'mountains') await mountainPage(id,() => generation === currentRender);
+    else if (page === 'photo-credits') photoCreditsPage();
     else if (Object.hasOwn(directories,page)) await districtDirectory(page,id,generation,type);
     else if (page === 'place' && /^\d+$/.test(id)) await placePage(id,generation);
     else if (page === 'saved') await savedPage(generation);
@@ -1160,7 +1205,10 @@ export async function render() {
 }
 async function start() {
   try {
-    await refreshSession();
+    const [, photos, scenes] = await Promise.all([refreshSession(),fetch('/data/showcase-photos.json')
+      .then(response => response.ok ? response.json() : {}).catch(() => ({})),districtScenes()]);
+    showcasePhotos = photos;
+    showcaseScenes = scenes;
     const savedArea = savedLocal('area');
     if (savedArea?.name === 'Current location') setLocal('area',null);
     state.area = savedArea?.name !== 'Current location' && savedArea ? savedArea : state.session.areas[0];
