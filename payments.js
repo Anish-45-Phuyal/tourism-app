@@ -73,14 +73,17 @@ function applyPaymentEvent(reference, outcome, signature, fail) {
     const state = booking && booking.expires <= Date.now() ? 'expired' : outcome;
     run('INSERT OR IGNORE INTO payment_events VALUES (?,?,?)', reference + ':' + outcome, payment.id, outcome);
     run('UPDATE payments SET state=? WHERE id=?', state, payment.id);
+    const place = booking ? get('SELECT place_id FROM slots WHERE id=?', booking.slot_id) : null;
     if (booking) {
       run('UPDATE bookings SET state=? WHERE id=?', state === 'succeeded' ? 'confirmed' : state, booking.id);
-      const place = get('SELECT place_id FROM slots WHERE id=?', booking.slot_id);
       if (state === 'succeeded') run("INSERT INTO activity(kind,place_id) VALUES ('booking',?)", place.place_id);
     }
     run('INSERT INTO notifications (user_id,message) VALUES (?,?)', payment.user_id, 'Sandbox payment ' + state + '.');
     if (payment.business_id) run(`INSERT INTO notifications (user_id,message)
-      SELECT user_id,? FROM members WHERE business_id=? AND user_id<>?`, 'Sandbox ' + payment.kind + ' payment ' + state + '.', payment.business_id, payment.user_id);
+      SELECT user_id,? FROM members WHERE business_id=? AND user_id<>? AND
+        ((? IS NULL AND role='owner') OR (? IS NOT NULL AND (place_id IS NULL OR place_id=?)))`,
+      'Sandbox ' + payment.kind + ' payment ' + state + '.',payment.business_id,payment.user_id,
+      place?.place_id ?? null,place?.place_id ?? null,place?.place_id ?? null);
     return { state };
   });
 }

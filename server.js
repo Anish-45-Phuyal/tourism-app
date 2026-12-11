@@ -24,10 +24,12 @@ const route = (method, pattern, action) => routes.push({ method, pattern: new Re
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const str = (value, max = 200) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 function number(value, min, max) {
-  if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) || Number(value) < min || Number(value) > max) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) fail(400,'Check the numeric fields.');
+  const result = Number(value);
+  if (!Number.isFinite(result) || result < min || result > max) {
     fail(400, 'Check the numeric fields.');
   }
-  return Number(value);
+  return result;
 }
 function integer(value, min, max) {
   const result = number(value, min, max);
@@ -45,7 +47,7 @@ function httpsLink(value) {
 }
 const publicUser = user => user && ({ id: user.id, name: user.name, email: user.email, role: user.role, verified_at: user.verified_at });
 function session(req) {
-  const token = req.headers.cookie?.match(/(?:^|; )roamly=([a-f0-9]{64})(?:;|$)/)?.[1];
+  const token = req.headers.cookie?.match(/(?:^|;\s*)roamly=([a-f0-9]{64})(?:;|$)/)?.[1];
   return token && get(`SELECT u.*, s.token session_token FROM sessions s JOIN users u ON u.id=s.user_id
     WHERE s.token=? AND s.expires>? AND u.status='active'`, digest(token), Date.now());
 }
@@ -89,7 +91,7 @@ function record(actor, action, target, reason) {
 function sensitive(ctx) {
   const actor = admin(ctx);
   throttle(ctx, 'admin-confirm', 15, 300);
-  if (!verifyTotp(actor.totp, str(ctx.body.code, 6))) fail(403, 'Confirm with a current authenticator code.');
+  if (!verifyTotp(actor.totp, str(ctx.body.code))) fail(403, 'Confirm with a current authenticator code.');
   return actor;
 }
 function reason(ctx) {
@@ -189,7 +191,7 @@ route('POST','/api/login', ctx => {
   const password = typeof ctx.body.password === 'string' ? ctx.body.password.slice(0, 201) : '';
   const passwordOk = verifyPassword(password, user?.password || dummyPassword);
   if (!user || !passwordOk || user.status !== 'active') fail(401, 'Email or password is incorrect, or the account is suspended.');
-  if (user.role === 'admin' && !verifyTotp(user.totp, str(ctx.body.code, 6))) fail(401, 'Enter your current authenticator code.');
+  if (user.role === 'admin' && !verifyTotp(user.totp, str(ctx.body.code))) fail(401, 'Enter your current authenticator code.');
   cookie(ctx, user.id);
   return { ok: true };
 });
@@ -265,6 +267,17 @@ route('POST','/api/trails/corridor', ctx => {
     return {start,x,y,squared:x*x+y*y,minX:Math.min(0,x)-radius,maxX:Math.max(0,x)+radius,
       minY:Math.min(0,y)-radius,maxY:Math.max(0,y)+radius};
   });
+  if (segments.reduce((sum,segment) => sum + Math.sqrt(segment.squared),0) > 5000) fail(400,'The mapped route is too long.');
+  const bandFor = lat => Math.floor(lat / 0.04);
+  const segmentsByBand = new Map();
+  for (const segment of segments) {
+    const low = bandFor(segment.start.lat + segment.minY / north);
+    const high = bandFor(segment.start.lat + segment.maxY / north);
+    for (let band=low;band<=high;band++) {
+      if (!segmentsByBand.has(band)) segmentsByBand.set(band,[]);
+      segmentsByBand.get(band).push(segment);
+    }
+  }
   const places = all(statsSql + ` WHERE p.state='published' AND p.demo=0 AND p.district_guide=0
     AND p.lat BETWEEN ? AND ? AND p.lon BETWEEN ? AND ? AND (?='' OR p.category=?)`,
     Math.min(...latitudes)-0.02,Math.max(...latitudes)+0.02,Math.min(...longitudes)-0.023,Math.max(...longitudes)+0.023,category,category);
@@ -272,7 +285,7 @@ route('POST','/api/trails/corridor', ctx => {
   for (const place of places) {
     let best = radius * radius;
     let match = false;
-    for (const {start,x,y,squared,minX,maxX,minY,maxY} of segments) {
+    for (const {start,x,y,squared,minX,maxX,minY,maxY} of segmentsByBand.get(bandFor(place.lat)) || []) {
       const px = (place.lon - start.lon)*east, py = (place.lat - start.lat)*north;
       if (px < minX || px > maxX || py < minY || py > maxY) continue;
       const along = squared ? Math.max(0,Math.min(1,(px*x+py*y)/squared)) : 0;
@@ -343,7 +356,9 @@ route('POST','/api/places/:id/review', ctx => {
   run(`INSERT INTO reviews (place_id,user_id,stars,body,photo) VALUES (?,?,?,?,?)
     ON CONFLICT(place_id,user_id) DO UPDATE SET stars=excluded.stars,body=excluded.body,photo=excluded.photo,state='visible',updated=CURRENT_TIMESTAMP`,
   place.id, user.id, stars, body, photo);
-  if (place.business_id) for (const member of all('SELECT user_id FROM members WHERE business_id=?', place.business_id)) notify(member.user_id, 'New or updated review for ' + place.name + '.');
+  if (place.business_id) for (const member of all('SELECT user_id FROM members WHERE business_id=? AND (place_id IS NULL OR place_id=?)',place.business_id,place.id)) {
+    notify(member.user_id, 'New or updated review for ' + place.name + '.');
+  }
   return { ok: true };
 });
 route('DELETE','/api/places/:id/review', ctx => {
@@ -556,7 +571,11 @@ route('POST','/api/bookings/:id/status', ctx => {
   const booking = get('SELECT b.*,s.place_id,s.starts,p.business_id,p.name FROM bookings b JOIN slots s ON s.id=b.slot_id JOIN places p ON p.id=s.place_id WHERE b.id=?', ctx.ids.id);
   if (!booking) fail(404, 'Booking not found.');
   const state = str(ctx.body.state);
-  if (booking.user_id !== user.id || state === 'completed') owner(ctx, booking.business_id, false, booking.place_id);
+  if (booking.user_id !== user.id) {
+    const manager = get(`SELECT 1 FROM members WHERE business_id=? AND user_id=? AND (place_id IS NULL OR place_id=?)`,
+      booking.business_id,user.id,booking.place_id);
+    if (!manager) fail(404,'Booking not found.');
+  } else if (state === 'completed') owner(ctx, booking.business_id, false, booking.place_id);
   if (state === 'canceled' && booking.state === 'confirmed') {
     transaction(() => {
       run("UPDATE bookings SET state='canceled' WHERE id=?", booking.id);
@@ -567,7 +586,8 @@ route('POST','/api/bookings/:id/status', ctx => {
     run("UPDATE bookings SET state='completed' WHERE id=?", booking.id);
   } else fail(409, 'This booking cannot change to that status.');
   notify(booking.user_id, 'Booking for ' + booking.name + ' is ' + state + '.');
-  if (booking.business_id) for (const member of all('SELECT user_id FROM members WHERE business_id=? AND user_id<>?', booking.business_id, booking.user_id)) {
+  if (booking.business_id) for (const member of all(`SELECT user_id FROM members WHERE business_id=? AND user_id<>?
+    AND (place_id IS NULL OR place_id=?)`,booking.business_id,booking.user_id,booking.place_id)) {
     notify(member.user_id, 'Booking for ' + booking.name + ' is ' + state + '.');
   }
   return { ok: true };
@@ -624,9 +644,13 @@ route('POST','/api/admin/queue/:id', ctx => {
   transaction(() => {
     if (item.kind === 'listing') {
       const target = get('SELECT * FROM places WHERE id=?', item.target);
-      if (decision === 'approved' && duplicate(target, target.id)) fail(409, 'A nearby listing already has this name.');
-      const state = decision === 'approved' ? 'published' : decision === 'changes' ? 'changes' : 'suspended';
-      run('UPDATE places SET state=?,reason=?,updated=CURRENT_TIMESTAMP WHERE id=?', state,detail,item.target);
+      if (target?.state !== 'review') {
+        if (!['rejected','dismissed'].includes(decision)) fail(409,'This listing is no longer awaiting review.');
+      } else {
+        if (decision === 'approved' && duplicate(target, target.id)) fail(409, 'A nearby listing already has this name.');
+        const state = decision === 'approved' ? 'published' : decision === 'changes' ? 'changes' : 'suspended';
+        run('UPDATE places SET state=?,reason=?,updated=CURRENT_TIMESTAMP WHERE id=?', state,detail,item.target);
+      }
     }
     if (item.kind === 'business' && decision === 'approved') {
       const { lastInsertRowid } = run('INSERT INTO businesses (name) VALUES (?)', item.detail);
@@ -635,8 +659,13 @@ route('POST','/api/admin/queue/:id', ctx => {
     }
     if (item.kind === 'claim' && decision === 'approved') {
       const claim = JSON.parse(item.detail);
-      const changed = run('UPDATE places SET business_id=? WHERE id=? AND business_id IS NULL',claim.businessId,item.target);
-      if (!changed.changes) fail(409, 'This listing has already been claimed.');
+      const claimant = get(`SELECT 1 FROM members m JOIN users u ON u.id=m.user_id
+        WHERE m.business_id=? AND m.user_id=? AND m.role='owner' AND m.place_id IS NULL AND u.status='active'`,
+      claim.businessId,item.user_id);
+      if (!claimant) fail(409,'The claimant no longer has active ownership of this business.');
+      const changed = run(`UPDATE places SET business_id=? WHERE id=? AND business_id IS NULL AND state='published'
+        AND category NOT IN ('visit','nature') AND editorial_rank=0`,claim.businessId,item.target);
+      if (!changed.changes) fail(409, 'This listing is no longer eligible to be claimed.');
     }
     if (item.kind === 'review-report' && decision === 'approved') run("UPDATE reviews SET state='hidden' WHERE id=?",item.target);
     if (item.kind === 'review-appeal' && decision === 'approved') run("UPDATE reviews SET state='visible' WHERE id=? AND state='hidden'",item.target);
@@ -865,10 +894,11 @@ const root = resolve('public');
 const media = { '.json':'application/json; charset=utf-8', '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
   '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.ttf':'font/ttf','.woff2':'font/woff2','.webmanifest':'application/manifest+json' };
 async function readBody(req,maxBytes = 24000) {
-  if (!req.headers['content-type']?.startsWith('application/json')) fail(415,'Send JSON.');
+  if (req.headers['content-type']?.split(';',1)[0].trim().toLowerCase() !== 'application/json') fail(415,'Send JSON.');
+  if (Number(req.headers['content-length']) > maxBytes) fail(413,'This request is too large.');
   let size = 0;
   const chunks = [];
-  for await (const chunk of req) {
+  for await (const chunk of req.iterator({destroyOnReturn:false})) {
     size += chunk.length;
     if (size > maxBytes) fail(413,'This request is too large.');
     chunks.push(chunk);
@@ -896,14 +926,19 @@ const server = createServer(async (req,res) => {
       const ctx = { req,res,url,user:session(req),ids:Object.fromEntries(Object.entries(endpoint.pattern.exec(url.pathname).groups || {}).map(([key,value]) => [key,Number(value)])) };
       if (req.method !== 'GET') {
         const origin = process.env.ROAMLY_ORIGIN || ((process.env.ROAMLY_SECURE_COOKIES === '1' ? 'https://' : 'http://') + req.headers.host);
-        if (req.headers.origin && req.headers.origin !== origin && (process.env.ROAMLY_ORIGIN || req.headers['sec-fetch-site'] !== 'same-origin')) fail(403,'This request must come from Roamly.');
+        const requestOrigin = req.headers.origin;
+        if (requestOrigin === 'null' || req.headers['sec-fetch-site'] === 'cross-site' ||
+            (requestOrigin && requestOrigin !== origin && (process.env.ROAMLY_ORIGIN || req.headers['sec-fetch-site'] !== 'same-origin'))) {
+          fail(403,'This request must come from Roamly.');
+        }
         ctx.body = await readBody(req,url.pathname === '/api/trails/corridor' ? 360000 : undefined);
         ctx.user = session(req);
       }
       return json(res,200,await endpoint.action(ctx));
     }
     if (!['GET','HEAD'].includes(req.method)) fail(405,'Method not allowed.');
-    const path = decodeURIComponent(url.pathname);
+    let path;
+    try { path = decodeURIComponent(url.pathname); } catch { fail(400,'Invalid page URL.'); }
     const filename = resolve(root,'.' + (path === '/' ? '/index.html' : path));
     if (!filename.startsWith(root + sep) || !media[extname(filename)]) fail(404,'Page not found.');
     let contents;
@@ -912,6 +947,7 @@ const server = createServer(async (req,res) => {
     res.end(req.method === 'HEAD' ? undefined : contents);
   } catch (error) {
     if (!error.status) console.error(error);
+    if (error.status === 413) res.setHeader('Connection','close');
     if (!res.headersSent) json(res,error.status || 500,{ error:error.status ? error.message : 'Something went wrong. Try again.' });
   }
 });

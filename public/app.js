@@ -378,7 +378,7 @@ export function placeArtwork(place, detail = false) {
   const fallback = image.fallback?.image || '';
   const description = image.kind === 'place' && detail ? place.name : '';
   return '<figure class="place-showcase' + (detail ? ' showcase-detail' : '') + '" data-photo-kind="' + image.kind +
-    '"><div class="showcase-media"><img loading="' + (detail ? 'eager' : 'lazy') + '" decoding="async" alt="' +
+    '"><div class="showcase-media"><img loading="' + (detail ? 'eager' : 'lazy') + '" decoding="async" referrerpolicy="no-referrer" alt="' +
     esc(description) + '" src="' + esc(image.image) + '" data-showcase-fallback="' + esc(fallback) +
     '"><span class="showcase-label">' + esc(image.label) + '</span></div>' +
     (detail && image.source ? '<figcaption class="fine showcase-credit">' + showcaseCredit(image) + '</figcaption>' : '') + '</figure>';
@@ -956,7 +956,7 @@ async function placePage(id,generation) {
     (place.demo ? '<p class="fine">Demo ratings are illustrative. The breakdown counts reviews posted here.</p>' : '') + '<div class="breakdown" aria-label="Rating breakdown">' + breakdown + '</div>' +
     place.reviews.map(review => '<article class="review"><div class="row"><strong>' + esc(review.name) + '</strong><span class="star">' + '★'.repeat(review.stars) + '</span>' +
     (review.verified ? '<span class="badge">Verified booking</span>' : '') + '</div><p class="fine">' + esc(date(review.created)) + '</p><p>' + esc(review.body) + '</p>' +
-    (review.photo ? '<img src="' + photo(review.photo) + '" alt="Review photo">' : '') + (review.reply ? '<p class="reply"><strong>Owner reply</strong><br>' + esc(review.reply) + '</p>' : '') +
+    (review.photo ? '<img src="' + photo(review.photo) + '" alt="Review photo" referrerpolicy="no-referrer" loading="lazy">' : '') + (review.reply ? '<p class="reply"><strong>Owner reply</strong><br>' + esc(review.reply) + '</p>' : '') +
     '<div class="actions">' + (review.user_id === user?.id ? button('Delete my review','delete-review') : button('Report review','report-' + review.id,'ghost')) + '</div></article>').join('') +
     '</section></div><aside class="panel stack"><h2>Visit details</h2><p><strong>Price</strong> ' +
     (place.price ? 'From ' + money(place.price) : place.editorial_rank || place.osm_source ? 'Confirm local prices and fees' : 'Free / price varies') +

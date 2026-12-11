@@ -28,6 +28,8 @@ export function totp(secret, step = Math.floor(Date.now() / 30000)) {
   return String((hash.readUInt32BE(hash[19] & 15) & 0x7fffffff) % 1000000).padStart(6, '0');
 }
 export const verifyTotp = (secret, code) => {
+  if (typeof secret !== 'string' || !/^[A-Z2-7]{16,128}$/.test(secret) ||
+      typeof code !== 'string' || !/^\d{6}$/.test(code)) return false;
   const step = Math.floor(Date.now() / 30000);
   return [-1, 0, 1].some(offset => equal(totp(secret, step + offset), code));
 };

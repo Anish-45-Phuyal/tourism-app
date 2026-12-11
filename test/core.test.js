@@ -119,6 +119,26 @@ test('expired holds release capacity and cannot be confirmed', () => {
   assert.deepEqual(simulate(next,'canceled',fail),{state:'canceled'});
   assert.equal(availableSlots(slot.place_id).find(item => item.id === slot.id).remaining,1);
 });
+test('sandbox payment notifications respect listing and business scopes', () => {
+  const createUser = name => run('INSERT INTO users (name,email,password) VALUES (?,?,?)',name,name+'@example.test','unused').lastInsertRowid;
+  const [buyer,owner,staff] = ['buyer-scope','owner-scope','staff-scope'].map(createUser);
+  const business = run("INSERT INTO businesses (name) VALUES ('Scope test')").lastInsertRowid;
+  const place = name => run(`INSERT INTO places (name,category,city,address,lat,lon,state,business_id,bookable)
+    VALUES (?,'stay','Kathmandu','Test address',27,85,'published',?,1)`,name,business).lastInsertRowid;
+  const first = place('Scope test A');
+  const second = place('Scope test B');
+  run("INSERT INTO members (business_id,user_id,role) VALUES (?,?,'owner')",business,owner);
+  run("INSERT INTO members (business_id,user_id,role,place_id) VALUES (?,?,'staff',?)",business,staff,first);
+  for (const id of [first,second]) {
+    const slot = run("INSERT INTO slots (place_id,starts,capacity) VALUES (?,'2099-01-01T00:00:00.000Z',1)",id).lastInsertRowid;
+    const payment = createPayment({userId:buyer,slotId:slot},fail);
+    simulate(get('SELECT * FROM payments WHERE id=?',payment.id),'succeeded',fail);
+  }
+  const subscription = createPayment({userId:owner,businessId:business,plan:'subscription'},fail);
+  simulate(get('SELECT * FROM payments WHERE id=?',subscription.id),'succeeded',fail);
+  assert.equal(get('SELECT count(*) AS total FROM notifications WHERE user_id=?',staff).total,1);
+  assert.equal(get('SELECT count(*) AS total FROM notifications WHERE user_id=?',owner).total,3);
+});
 test('sandbox webhook rejects invalid signatures and tolerates verified retries', () => {
   const slot = get('SELECT id FROM slots ORDER BY id LIMIT 1 OFFSET 2');
   const user = get('SELECT id FROM users ORDER BY id LIMIT 1');
