@@ -276,6 +276,7 @@ html {scroll-padding-block:80px calc(70px + env(safe-area-inset-bottom))}
 .journey-metrics small {display:block;font-weight:500}
 .trail-list,.peak-list {display:grid;gap:6px}
 .trail-list a {display:grid;gap:3px;padding:9px 12px;border-radius:9px;background:var(--ivory)}
+.trail-list a[hidden] {display:none}
 .trail-list a[aria-current="page"],.trail-list a:hover {background:var(--sage);color:var(--forest)}
 .trail-list span {font-size:.82rem;color:var(--muted)}
 .trek-stage-list {display:grid;gap:6px;padding-inline-start:24px}

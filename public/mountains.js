@@ -229,8 +229,11 @@ export async function mountainPage(id,current) {
   const stages = route.stages.map(pointFor);
   let index = activeStage[route.id] ?? 0;
   main.innerHTML = districtBanner(scenes[route.district],'Mountains & Treks','Plan your approach, browse trekking stages and find supplies.',
-    '<div class="actions spacer"><a class="outline" href="#explore">Back to Explore</a><a class="outline" href="#map">Nearby map</a><a class="outline" href="#nepal">District atlas</a></div>') +
-    '<div class="trail-layout spacer"><aside class="panel stack"><h2>Choose a trek</h2><nav class="trail-list" aria-label="Trekking routes">' +
+    '<div class="actions spacer">' + button('Browse mountain peaks','browse-peaks','primary') +
+    '<a class="outline" href="#explore">Back to Explore</a><a class="outline" href="#map">Nearby map</a><a class="outline" href="#nepal">District atlas</a></div>') +
+    '<div class="trail-layout spacer"><aside class="panel stack"><h2>Choose a trek</h2>' +
+    '<label class="stack">Search treks<input class="standalone-input" id="trek-search" type="search" placeholder="Trek name or region"></label>' +
+    '<p class="fine" id="trek-search-status" role="status"></p><nav class="trail-list" aria-label="Trekking routes">' +
     treks.map(item => '<a href="#mountains/' + item.id + '"' + (item === route ? ' aria-current="page"' : '') + '><strong>' +
       esc(item.name) + '</strong><span>' + esc(item.region + ' · ' + item.days) + '</span></a>').join('') +
     '</nav></aside><div class="stack"><section class="panel stack"><div class="section-head"><div><h2>' + esc(route.name) + '</h2>' +
@@ -256,11 +259,25 @@ export async function mountainPage(id,current) {
     select('Within','trek-radius',[[2,'2 km'],[5,'5 km'],[10,'10 km'],[25,'25 km']],5) +
     '</div><div id="trek-stage-pin"></div><div id="trek-stage-map"></div><div id="trek-stage-legend"></div>' +
     '<p class="fine" id="trek-nearby-status" role="status"></p><div id="trek-nearby-results"></div></section></div></div>' +
-    '<section class="panel stack spacer" id="mountain-approaches"></section><section class="panel stack spacer" id="mountain-peaks"></section>' +
+    '<section class="panel stack spacer" id="mountain-approaches"></section><section class="panel stack spacer" id="mountain-peaks" tabindex="-1"></section>' +
     '<section class="panel stack spacer"><h2>Mountaineering &amp; permits</h2>' +
     '<p>Trekking to a base camp is not a summit ascent. Use an expedition-specific route plan for climbing; this map does not provide climbing tracks.</p>' +
     '<div class="actions">' + external('Official expedition permits',permits) + external('Nepal Mountaineering Association',climbing) +
     external('Trekking and guide requirements',tourism) + '</div></section>';
+  const trekSearch = main.querySelector('#trek-search');
+  const trekLinks = [...main.querySelectorAll('.trail-list a')];
+  const trekStatus = main.querySelector('#trek-search-status');
+  trekSearch.oninput = () => {
+    const query = trekSearch.value.trim().toLowerCase();
+    for (const [index,link] of trekLinks.entries()) {
+      const trek = treks[index];
+      link.hidden = ![trek.name,trek.region,trek.district].some(value => value.toLowerCase().includes(query));
+    }
+    const count = trekLinks.filter(link => !link.hidden).length;
+    trekStatus.textContent = count ? count + ' of ' + treks.length + ' routes' : 'No treks match your search.';
+  };
+  trekSearch.oninput();
+  action(findAction(main,'browse-peaks'),() => main.querySelector('#mountain-peaks').focus());
   const arrival = main.querySelector('#trek-arrival');
   if (route.id !== 'everest-base-camp') bindTravel(arrival,() => stages[0],current)();
   const map = main.querySelector('#trek-map');
