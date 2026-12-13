@@ -321,7 +321,8 @@ route('POST','/api/trip/route', async ctx => {
   const routePoints = points.map(point => ({
     lat:number(point?.lat,-90,90),lon:number(point?.lon,-180,180)
   }));
-  return await routedJourney(tripRouters[mode],routePoints,ctx.body.geometry === true) ?? {legs:null,path:null};
+  return await routedJourney(tripRouters[mode],routePoints,ctx.body.geometry === true,ctx.body.alternatives === true) ??
+    {legs:null,path:null};
 });
 route('GET','/api/places/:id', ctx => {
   const alias = get('SELECT destination FROM listing_aliases WHERE source=?',ctx.ids.id);

@@ -45,7 +45,9 @@ licenses for the sourced images. Demo photography remains illustrative.
   and directions from your area, GPS location, or another listed place.
   Choose two listed places to reverse the route in one step. Open
   directions in Google Maps or let a configured router draw the mapped
-  path and provide an estimated route time. **Mountains & Treks** has
+  path and provide an estimated route time. When the router returns alternatives,
+  compare their time and distance and switch the map, turns, and nearby stops.
+  **Mountains & Treks** has
   district imagery, a searchable peak catalog, 27 NMA climbing-approach
   references, and eight example trekking
   itineraries. Choose a stage to find nearby lodges, cafés, groceries and

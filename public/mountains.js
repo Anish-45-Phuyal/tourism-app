@@ -80,9 +80,9 @@ function bindTravel(host,destination,current,onPath,placeOrigins = new Map()) {
       (estimate.km > 0 && !estimate.minutes ? 'Under 1 min' : duration(estimate.minutes)) + ' <small>rough travel estimate</small></strong></div>' +
       '<p class="fine">Roads, terrain and delays can make travel longer. The dashed line is not a route.</p>' +
       '<div class="actions">' + external('Directions in Google Maps',directionsUrl(point,start,journeyMode),'primary') +
-      (state.session.routeModes?.includes(journeyMode) ? button('Show step-by-step route','journey-route') : '') +
+      (state.session.routeModes?.includes(journeyMode) ? button(onPath ? 'Find mapped routes' : 'Show step-by-step route','journey-route') : '') +
       (originKey === 'gps' ? button('Refresh my location','journey-gps') : '') + '</div>' +
-      '<div class="journey-status fine" role="status"></div><div class="journey-steps"></div>';
+      '<div class="journey-status fine" role="status"></div><div class="journey-choices form"></div><div class="journey-steps"></div>';
     action(findAction(results,'journey-gps'),() => locate(false,false));
     action(findAction(results,'journey-route'),async () => {
       const active = ++request;
@@ -91,20 +91,33 @@ function bindTravel(host,destination,current,onPath,placeOrigins = new Map()) {
       const points = line.map(({lat,lon}) => ({lat,lon}));
       let response;
       try {
-        response = await api('/trip/route',{mode:journeyMode,points,geometry:true});
+        response = await api('/trip/route',{mode:journeyMode,points,geometry:true,alternatives:Boolean(onPath)});
       } catch {
         if (current() && active === request) status.textContent = 'Route unavailable. Open Google Maps for directions.';
         return;
       }
       if (!current() || active !== request) return;
       if (!response.legs?.length) { status.textContent = 'No mapped route found. Rough estimates are still shown.'; return; }
-      status.textContent = 'Mapped route: ' + length(response.legs[0].km) + ' · ' + duration(response.legs[0].minutes) + '. No live traffic included.';
-      results.querySelector('.journey-steps').innerHTML = response.steps?.length ?
-        '<h4>Step-by-step directions</h4><ol class="route-steps">' + response.steps.map(step =>
-          '<li>' + esc(roadInstruction(step)) + (step.km > 0 ? '<small>' + length(step.km) +
-            ' · ' + (step.minutes ? duration(step.minutes) : 'Under 1 min') + '</small>' : '') + '</li>').join('') + '</ol>' :
-        '<p class="fine">The route provider did not return turn instructions. Open Google Maps for turn-by-turn guidance.</p>';
-      if (response.path?.length > 1) onPath?.(response.path,true,start);
+      const options = [response,...(response.alternatives || [])];
+      const choices = results.querySelector('.journey-choices');
+      const summary = route => duration(route.legs[0].minutes) + ' · ' + length(route.legs[0].km);
+      choices.innerHTML = options.length > 1 ? select('Compare routes','journey-choice',options.map((route,index) =>
+        [index,(index ? 'Alternative ' + index : 'Suggested route') + ' · ' + summary(route)]),0) : '';
+      const picker = choices.querySelector('select');
+      if (picker) picker.onchange = () => showRoute(options[Number(picker.value)]);
+      showRoute(response);
+
+      function showRoute(route) {
+        const hasPath = route.path?.length > 1;
+        status.textContent = 'Route estimate: ' + summary(route) + '. No live traffic included.' +
+          (onPath && !hasPath ? ' The provider did not return a map path.' : '');
+        results.querySelector('.journey-steps').innerHTML = route.steps?.length ?
+          '<h4>Step-by-step directions</h4><ol class="route-steps">' + route.steps.map(step =>
+            '<li>' + esc(roadInstruction(step)) + (step.km > 0 ? '<small>' + length(step.km) +
+              ' · ' + (step.minutes ? duration(step.minutes) : 'Under 1 min') + '</small>' : '') + '</li>').join('') + '</ol>' :
+          '<p class="fine">The route provider did not return turn instructions. Open Google Maps for turn-by-turn guidance.</p>';
+        onPath?.(hasPath ? route.path : line,hasPath,start);
+      }
     });
   }
   mode.onchange = draw;
