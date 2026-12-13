@@ -1,6 +1,6 @@
 import { action, api, button, check, esc, findAction, input, locate, main, placeArtwork, select, state, toast } from './app.js';
 import { directionsUrl } from './distance.js';
-import { buildSuggestion, estimateLegs, planLegs, travelModes, tripTypes, visitMinutes } from './trip-model.js';
+import { buildSuggestion, estimateLegs, planLegs, pocketTripCard, travelModes, tripTypes, visitMinutes } from './trip-model.js';
 
 const maxStops = 25;
 function readLocal(key,fallback) {
@@ -133,6 +133,12 @@ export async function tripPage(current) {
       ? [...(origin ? [origin] : []),...legs.map(leg => leg.to)] : [];
     const [hours,minutes] = /^\d{2}:\d{2}$/.test(prefs.depart) ? prefs.depart.split(':').map(Number) : [9,0];
     let clock = hours * 60 + minutes;
+    const arrivals = stops.map((stop,index) => {
+      clock += estimates[index]?.minutes || 0;
+      const arrival = incomplete ? null : timeLabel(clock);
+      clock += visitMinutes(stop);
+      return arrival;
+    });
     function legContent(leg,index) {
       const estimate = estimates[index];
       const links = validPoint(leg.from) && validPoint(leg.to) && !leg.from.unavailable && !leg.to.unavailable;
@@ -156,7 +162,8 @@ export async function tripPage(current) {
         esc(directionsUrl(points.at(-1),points[0],prefs.mode,points.slice(1,-1))) +
         '" target="_blank" rel="noopener">Open full route in Maps</a>' : '') +
       '</div></div>' +
-      (stops.length ? '<div class="metrics">' +
+      (stops.length ? '<div class="actions">' + button('Download Pocket Trip Card','trip-card') + '</div>' +
+        '<p class="fine">Save a text copy of your stops, estimates and coordinates to open without signal.</p><div class="metrics">' +
         [['Distance',distanceLabel(totals.km)],['Travel time',duration(totals.minutes)],
           ['Time at stops',duration(visitTotal)],['Trip time',duration(totals.minutes + visitTotal)]].map(([label,value]) =>
           '<div class="metric"><span>' + label + '</span><strong>' + value + '</strong></div>').join('') + '</div>' +
@@ -165,13 +172,11 @@ export async function tripPage(current) {
         (incomplete ? ' Totals exclude legs with missing locations.' : '') +
         ' Visit time does not include overnight stays.' + '</p><p class="fine" role="status">' + esc(routeMessage) + '</p>' +
         '<ol class="trip-stops">' + stops.map((stop,index) => {
-          clock += estimates[index]?.minutes || 0;
-          const arrival = timeLabel(clock);
-          clock += visitMinutes(stop);
+          const arrival = arrivals[index];
           return '<li><div class="stack"><div class="trip-stop-overview">' + (stop.unavailable ? '' : placeArtwork(stop)) + '<div><h3>' + (stop.unavailable ? esc(stop.name) :
             '<a class="text-link" href="#place/' + Number(stop.id) + '">' + esc(stop.name) + '</a>') +
             '</h3><p class="muted">' + esc(stop.city) + (stop.unavailable ? ' &middot; No longer listed' : '') + '</p></div></div>' +
-            legContent(legs[index],index) + (!incomplete ? '<p class="fine">Arrive about ' + arrival + '</p>' : '') +
+            legContent(legs[index],index) + (arrival ? '<p class="fine">Arrive about ' + arrival + '</p>' : '') +
             '</div><div class="actions trip-stop-actions">' +
             input('Visit minutes','visit-' + index,'number',visitMinutes(stop),'min="0" max="720" step="1" required') +
             (index > 0 ? button('Move up','up-' + index) : '') +
@@ -191,6 +196,17 @@ export async function tripPage(current) {
       if (field.name === 'origin' && prefs.origin === 'gps' && !state.position) locate(false,false);
     };
     action(findAction(itinerary,'trip-gps'),() => locate(false,false));
+    action(findAction(itinerary,'trip-card'),() => {
+      const mode = travelModes.find(([key]) => key === prefs.mode)[1];
+      const returnMinutes = legs.length > stops.length ? estimates.at(-1)?.minutes : null;
+      const card = pocketTripCard(stops,arrivals,mode,Boolean(routed),returnMinutes);
+      const url = URL.createObjectURL(new Blob([card],{type:'text/plain;charset=utf-8'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'roamly-pocket-trip.txt';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url),30_000);
+    });
     action(findAction(itinerary,'trip-route'),async () => {
       const request = ++routeRequest;
       const status = itinerary.querySelector('[role="status"]');

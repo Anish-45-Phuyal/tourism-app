@@ -11,6 +11,29 @@ export const tripTypes = [
 ];
 export const visitMinutes = stop => Number.isInteger(stop.minutes) && stop.minutes >= 0 && stop.minutes <= 720 ? stop.minutes : 45;
 
+export function pocketTripCard(stops, arrivals, mode, mapped, returnMinutes) {
+  // Keep each place on one line in the portable plain-text format.
+  const clean = value => String(value ?? '').replace(/\s+/g,' ').trim();
+  const lines = ['Roamly | Pocket Trip Card', mode + ' · ' + (mapped ? 'Mapped route estimates' : 'Rough straight-line estimates'), ''];
+  let overnight = false;
+  stops.forEach((stop,index) => {
+    const minutes = visitMinutes(stop);
+    lines.push((index + 1) + '. ' + clean(stop.name) + (stop.city ? ' — ' + clean(stop.city) : ''));
+    if (stop.unavailable) lines.push('   No longer listed; verify before visiting.');
+    if (!overnight && arrivals[index]) lines.push('   Arrive about ' + arrivals[index]);
+    lines.push(minutes ? '   Visit: ' + minutes + ' min' : '   Overnight stop');
+    if (!stop.unavailable && Number.isFinite(stop.lat) && Number.isFinite(stop.lon)) {
+      lines.push('   Coordinates: ' + stop.lat.toFixed(5) + ', ' + stop.lon.toFixed(5));
+    }
+    lines.push('');
+    overnight ||= minutes === 0;
+  });
+  if (Number.isFinite(returnMinutes)) lines.push('Return leg: about ' + returnMinutes + ' min', '');
+  if (overnight) lines.push('Arrival times after overnight stops are not estimated.');
+  lines.push('Saved snapshot. Check access and conditions locally; coordinates are not turn-by-turn directions.');
+  return lines.join('\n') + '\n';
+}
+
 export function buildSuggestion(places, type, center) {
   const radius = type[0] === 'weekend' ? 20 : 8;
   let anchor;

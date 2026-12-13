@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
-import { buildSuggestion, estimateLegs, planLegs, tripTypes, visitMinutes } from '../public/trip-model.js';
+import { buildSuggestion, estimateLegs, planLegs, pocketTripCard, tripTypes, visitMinutes } from '../public/trip-model.js';
 import { routedJourney, routedLegs } from '../trip-routing.js';
 
 test('suggestions use distinct categories and omit guides and demo entries', () => {
@@ -36,6 +36,20 @@ test('preserves itinerary order, estimates by mode, and supports a return leg', 
   assert.deepEqual(legs,[{from:origin,to:stops[0]},{from:stops[0],to:stops[1]},{from:stops[1],to:origin}]);
   assert.ok(estimateLegs(legs,'walking')[1].minutes > estimateLegs(legs,'driving')[1].minutes);
   assert.equal(estimateLegs(planLegs(stops,null,true),'bicycling')[0],null);
+});
+
+test('pocket card preserves stop order and omits misleading times and stale coordinates', () => {
+  const card = pocketTripCard([
+    {name:'Patan\nMuseum',city:'Lalitpur',lat:27.673,lon:85.325,minutes:60},
+    {name:'Hill lodge',minutes:0},
+    {name:'Old café',unavailable:true,lat:27.7,lon:85.3}
+  ],['09:00','14:00','15:00'],'Walking',false,25);
+  assert.match(card,/Walking · Rough straight-line estimates/);
+  assert.match(card,/1\. Patan Museum — Lalitpur\n   Arrive about 09:00\n   Visit: 60 min\n   Coordinates: 27\.67300, 85\.32500/);
+  assert.match(card,/2\. Hill lodge\n   Arrive about 14:00\n   Overnight stop/);
+  assert.match(card,/3\. Old café\n   No longer listed/);
+  assert.doesNotMatch(card,/15:00|27\.70000/);
+  assert.match(card,/Return leg: about 25 min/);
 });
 
 test('mapped routing returns per-leg metrics and rejects missing or malformed routes', async t => {
