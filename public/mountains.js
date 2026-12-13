@@ -44,12 +44,14 @@ function roadInstruction(step) {
   return turn + road;
 }
 
-function travelControls() {
+function travelControls(places = []) {
   return select('Travel mode','journey-mode',travelModes.map(([key,label]) => [key,label]),journeyMode) +
-    select('Start from','journey-origin',[['area',state.area.label],['gps','My GPS location']],journeyOrigin);
+    select('Start from','journey-origin',[
+      ['area',state.area.label],['gps','My GPS location'],...places.map(place => ['place-' + place.id,place.name])
+    ],journeyOrigin);
 }
 
-function bindTravel(host,destination,current,onPath) {
+function bindTravel(host,destination,current,onPath,placeOrigins = new Map()) {
   const results = host.querySelector('.journey-result');
   const mode = host.querySelector('[name="journey-mode"]');
   const origin = host.querySelector('[name="journey-origin"]');
@@ -57,12 +59,15 @@ function bindTravel(host,destination,current,onPath) {
   function draw() {
     request++;
     journeyMode = mode.value;
-    journeyOrigin = origin.value;
-    const start = journeyOrigin === 'gps' ? state.position : state.area;
+    const originKey = origin.value;
+    if (originKey === 'area' || originKey === 'gps') journeyOrigin = originKey;
+    const start = originKey === 'gps' ? state.position : originKey === 'area' ? state.area : placeOrigins.get(originKey);
     const point = destination();
-    const line = start && point ? [start,point] : [];
-    onPath?.(line,false);
+    const samePoint = start && point && start.lat === point.lat && start.lon === point.lon;
+    const line = start && point && !samePoint ? [start,point] : [];
+    onPath?.(line,false,start);
     if (!point) { results.innerHTML = '<p class="fine">Choose a destination to see travel information.</p>'; return; }
+    if (samePoint) { results.innerHTML = '<p class="fine">Start and destination have the same map pin. Choose a different place.</p>'; return; }
     if (!start) {
       results.innerHTML = '<p class="fine">Share your location to calculate a distance from where you are.</p>' +
         '<div class="actions">' + button('Use my location','journey-gps') +
@@ -76,7 +81,7 @@ function bindTravel(host,destination,current,onPath) {
       '<p class="fine">Roads, terrain and delays can make travel longer. The dashed line is not a route.</p>' +
       '<div class="actions">' + external('Directions in Google Maps',directionsUrl(point,start,journeyMode),'primary') +
       (state.session.routeModes?.includes(journeyMode) ? button('Show step-by-step route','journey-route') : '') +
-      (journeyOrigin === 'gps' ? button('Refresh my location','journey-gps') : '') + '</div>' +
+      (originKey === 'gps' ? button('Refresh my location','journey-gps') : '') + '</div>' +
       '<div class="journey-status fine" role="status"></div><div class="journey-steps"></div>';
     action(findAction(results,'journey-gps'),() => locate(false,false));
     action(findAction(results,'journey-route'),async () => {
@@ -99,7 +104,7 @@ function bindTravel(host,destination,current,onPath) {
           '<li>' + esc(roadInstruction(step)) + (step.km > 0 ? '<small>' + length(step.km) +
             ' · ' + (step.minutes ? duration(step.minutes) : 'Under 1 min') + '</small>' : '') + '</li>').join('') + '</ol>' :
         '<p class="fine">The route provider did not return turn instructions. Open Google Maps for turn-by-turn guidance.</p>';
-      if (response.path?.length > 1) onPath?.(response.path,true);
+      if (response.path?.length > 1) onPath?.(response.path,true,start);
     });
   }
   mode.onchange = draw;
@@ -108,26 +113,31 @@ function bindTravel(host,destination,current,onPath) {
 }
 
 export function mapJourney(host,places,current) {
+  const placeOrigins = new Map(places.map(place => ['place-' + place.id,place]));
   if (!places.some(place => place.id === journeyId)) journeyId = undefined;
   host.innerHTML = '<div class="map-journey-layout"><div class="stack"><div class="section-head"><h3>Nearby map</h3>' +
     '<a class="outline" href="#nepal">District atlas</a></div><div class="journey-map"></div>' +
     '<div class="route-places stack" hidden><div class="form">' + select('Show places','route-category',routeCategories()) +
     '</div><div class="route-legend-host"></div><p class="fine" role="status"></p><ul class="route-place-list"></ul></div></div>' +
     '<section class="panel stack"><h3>Directions &amp; travel time</h3><div class="form">' +
-    select('Destination','journey-destination',[['','Choose a place'],...places.map(place => [place.id,place.name])],journeyId) + travelControls() +
+    select('Destination','journey-destination',[['','Choose a place'],...places.map(place => [place.id,place.name])],journeyId) + travelControls(places) +
+    '</div><div class="actions" hidden id="journey-swap">' + button('Reverse route','journey-reverse') +
     '</div><div class="journey-result stack"></div><a class="text-link" href="#mountains">Explore Mountains &amp; Treks</a></section></div>';
   const map = host.querySelector('.journey-map');
   const picker = host.querySelector('[name="journey-destination"]');
+  const origin = host.querySelector('[name="journey-origin"]');
+  const swap = host.querySelector('#journey-swap');
   const routePlaces = host.querySelector('.route-places');
   const filter = routePlaces.querySelector('select');
   let routeRequest = 0;
   let refreshMarkers;
-  const update = bindTravel(host,() => places.find(place => place.id === journeyId),current,(path,mapped) => {
+  const update = bindTravel(host,() => places.find(place => place.id === journeyId),current,(path,mapped,start) => {
     const destination = places.find(place => place.id === journeyId);
-    const pins = path.length > 1 ? [path[0],destination].map((point,index) =>
-      ({...point,name:index ? point.name : 'Start'})) : places;
+    swap.hidden = !destination || !placeOrigins.has(origin.value) || start.id === destination.id;
+    const endpoints = path.length > 1 ? [{...start,id:undefined,name:'Start: ' + (start.label || start.name || 'My GPS location')},destination] : [];
+    const pins = endpoints.length ? endpoints : places;
     const drawMap = nearby => mapView(map,destination && path.length < 2 ? destination : state.area,
-      path.length || !destination ? pins : [destination],{radius:state.radius,path,mapped,nearby,onSelect:place => {
+      path.length || !destination ? pins : [destination],{radius:state.radius,path,mapped,nearby,fit:endpoints,onSelect:place => {
       if (!place.id) return;
       journeyId = place.id;
       picker.value = String(place.id);
@@ -161,6 +171,14 @@ export function mapJourney(host,places,current) {
       }
     };
     void refreshMarkers();
+  },placeOrigins);
+  action(findAction(swap,'journey-reverse'),() => {
+    const start = placeOrigins.get(origin.value);
+    if (!start || !journeyId) return;
+    origin.value = 'place-' + journeyId;
+    journeyId = start.id;
+    picker.value = String(journeyId);
+    update();
   });
   filter.onchange = () => void refreshMarkers?.();
   picker.onchange = () => { journeyId = Number(picker.value) || undefined; update(); };

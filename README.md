@@ -42,7 +42,9 @@ licenses for the sourced images. Demo photography remains illustrative.
 
 - **Map directions and Mountains & Treks:** Select a destination on the
   nearby map to see straight-line distance, a rough travel-time estimate,
-  and directions in Google Maps. A configured router can draw the mapped
+  and directions from your area, GPS location, or another listed place.
+  Choose two listed places to reverse the route in one step. Open
+  directions in Google Maps or let a configured router draw the mapped
   path and provide an estimated route time. **Mountains & Treks** has
   district imagery, a searchable peak catalog, 27 NMA climbing-approach
   references, and eight example trekking

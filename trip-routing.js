@@ -38,8 +38,9 @@ export async function routedJourney(base, points, showPath = false) {
         !legs.every(leg => Number.isFinite(leg.distance) && leg.distance >= 0 &&
           Number.isFinite(leg.duration) && leg.duration >= 0)) return null;
     const geometry = result.routes[0].geometry?.coordinates;
-    const path = showPath && Array.isArray(geometry) && geometry.length <= 6000 &&
-      geometry.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)) ?
+    const path = showPath && Array.isArray(geometry) && geometry.length >= 2 && geometry.length <= 6000 &&
+      geometry.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite) &&
+        Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90) ?
       geometry.map(([lon,lat]) => ({lat,lon})) : null;
     return {legs:legs.map(leg => ({km:leg.distance / 1000,minutes:Math.round(leg.duration / 60)})),path,
       ...(showPath ? {steps:legs.flatMap(leg => readSteps(leg.steps))} : {})};

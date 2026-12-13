@@ -72,6 +72,12 @@ test('mapped routing returns per-leg metrics and rejects missing or malformed ro
   assert.deepEqual(mapped.steps,[{lat:27.001,lon:85,type:'turn',modifier:'left',exit:undefined,road:'Main Road',km:0.25,minutes:1}]);
   assert.match(path,/steps=true/);
   assert.match(path,/geometries=geojson/);
+  for (const coordinates of [[],[[85,27]],[[85,27],[85,100]]]) {
+    response.routes[0].geometry.coordinates = coordinates;
+    const fallback = await routedJourney(base,points,true);
+    assert.equal(fallback.path,null);
+    assert.deepEqual(fallback.legs,mapped.legs);
+  }
   response = {code:'NoRoute'};
   assert.equal(await routedLegs(base,points),null);
 });
