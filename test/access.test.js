@@ -17,8 +17,10 @@ test('owner provisions place admin access without exposing user administration',
   run("INSERT INTO users (email,name,password,role,totp) VALUES (?,?,?,'admin',?)",
     'owner@example.test','Owner',passwordHash(password),secret);
   const place = run("INSERT INTO places (name,category,city,address,lat,lon,state) VALUES ('Test Place','visit','Test City','Test Address',27,83,'published')").lastInsertRowid;
+  const publicOrigin = 'https://roamly.example.test';
   const server = spawn(process.execPath,['server.js'],{
-    env:{ ...process.env,HOST:'127.0.0.1',PORT:'0',ROAMLY_SECURE_COOKIES:'0' },
+    env:{ ...process.env,HOST:'127.0.0.1',PORT:'0',NODE_ENV:'production',
+      ROAMLY_ORIGIN:publicOrigin,ROAMLY_SECURE_COOKIES:'0' },
     stdio:['ignore','pipe','inherit']
   });
   const closed = once(server,'close');
@@ -43,16 +45,24 @@ test('owner provisions place admin access without exposing user administration',
     });
     const result = await response.json();
     assert.equal(response.status,status,JSON.stringify(result));
-    return { result,cookie:response.headers.get('set-cookie')?.split(';')[0] };
+    return { result,cookie:response.headers.get('set-cookie')?.split(';')[0],headers:response.headers };
   }
   const email = 'staff@example.test';
-  const traveler = (await request('/register',200,{name:'Staff',email,password,role:'admin'})).cookie;
+  const registration = await request('/register',200,{name:'Staff',email,password,role:'admin'});
+  const traveler = registration.cookie;
+  assert.match(registration.headers.get('set-cookie'),/^__Host-roamly=[a-f0-9]{64}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=21600; Secure$/);
+  assert.equal(registration.headers.get('strict-transport-security'),'max-age=31536000');
+  assert.equal(registration.headers.get('x-frame-options'),'DENY');
+  assert.equal(registration.headers.get('cache-control'),'no-store');
+  await request('/profile',401,undefined,traveler.replace('__Host-roamly=','roamly='));
   const account = (await request('/session',200,undefined,traveler)).result.user;
   assert.equal(account.role,'traveler');
   await request('/profile',401);
   await request('/profile/pan',403,{last4:'0000'},traveler,'PUT',{Origin:'https://example.test','Sec-Fetch-Site':'cross-site'});
   await request('/profile/pan',403,{last4:'0000'},traveler,'PUT',{Origin:'null'});
-  await request('/profile/pan',200,{last4:''},traveler,'PUT',{Origin:origin});
+  await request('/profile/pan',403,{last4:'0000'},traveler,'PUT',{Origin:origin,'Sec-Fetch-Site':'same-origin'});
+  await request('/profile/pan',403,{last4:'0000'},traveler,'PUT',{'Sec-Fetch-Site':'same-site'});
+  await request('/profile/pan',200,{last4:''},traveler,'PUT',{Origin:publicOrigin,'Sec-Fetch-Site':'same-origin'});
   const oversized = await fetch(origin + '/api/profile',{method:'PUT',
     headers:{Cookie:traveler,'Content-Type':'application/json'},body:JSON.stringify({bio:'x'.repeat(25000)})});
   assert.equal(oversized.status,413);
@@ -115,4 +125,7 @@ test('owner provisions place admin access without exposing user administration',
   assert.ok((await request('/places/' + place,200)).result.verified_at);
   run("UPDATE places SET address='New address' WHERE id=?",place);
   assert.equal((await request('/places/' + place,200)).result.verified_at,null);
+  const logout = await request('/logout',200,{},staff);
+  assert.match(logout.headers.get('set-cookie'),/^__Host-roamly=;.*Max-Age=0; Secure$/);
+  await request('/profile',401,undefined,staff);
 });

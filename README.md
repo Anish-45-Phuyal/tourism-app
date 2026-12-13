@@ -176,8 +176,12 @@ npm test
 ```
 
 The project requires a Node host with a persistent SQLite volume. For public
-deployment, use an HTTPS reverse proxy, configure `ROAMLY_ORIGIN` and
-`ROAMLY_SECURE_COOKIES=1`, keep sandbox mode off, and exclude the demo database.
+deployment, use an HTTPS reverse proxy, set `NODE_ENV=production`, and set
+`ROAMLY_ORIGIN` to the exact public HTTPS origin without a trailing slash.
+Production requires that origin and automatically enables host-only Secure
+session cookies and HSTS. Keep sandbox mode off and exclude the demo database.
+Existing HTTPS users must sign in again after the switch to the host-prefixed
+cookie. Local HTTP development can leave these settings unset.
 HTTPS is also needed for device geolocation and browser installation away from
 localhost. OpenStreetMap supplies online map tiles. Pins and the external
 directions link remain usable when tiles are unavailable.

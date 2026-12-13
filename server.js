@@ -19,6 +19,15 @@ const activeCategories = () => {
 const activeAreas = () => [...new Map([...areas,...(JSON.parse(setting('areas') || '[]') || [])]
   .map(area => [area.label.toLowerCase(),area])).values()];
 const sixHours = 6 * 60 * 60 * 1000;
+const production = process.env.NODE_ENV === 'production';
+const secureCookies = production || process.env.ROAMLY_SECURE_COOKIES === '1';
+const configuredOrigin = process.env.ROAMLY_ORIGIN;
+if (production && (!configuredOrigin || !URL.canParse(configuredOrigin) ||
+    new URL(configuredOrigin).protocol !== 'https:' || new URL(configuredOrigin).origin !== configuredOrigin)) {
+  throw new Error('Production requires ROAMLY_ORIGIN set to the public HTTPS origin, without a trailing slash.');
+}
+const sessionCookie = secureCookies ? '__Host-roamly' : 'roamly';
+const sessionPattern = new RegExp('(?:^|;\\s*)' + sessionCookie + '=([a-f0-9]{64})(?:;|$)');
 const routes = [];
 const route = (method, pattern, action) => routes.push({ method, pattern: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[0-9]+)') + '$'), action });
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
@@ -47,7 +56,7 @@ function httpsLink(value) {
 }
 const publicUser = user => user && ({ id: user.id, name: user.name, email: user.email, role: user.role, verified_at: user.verified_at });
 function session(req) {
-  const token = req.headers.cookie?.match(/(?:^|;\s*)roamly=([a-f0-9]{64})(?:;|$)/)?.[1];
+  const token = req.headers.cookie?.match(sessionPattern)?.[1];
   return token && get(`SELECT u.*, s.token session_token FROM sessions s JOIN users u ON u.id=s.user_id
     WHERE s.token=? AND s.expires>? AND u.status='active'`, digest(token), Date.now());
 }
@@ -56,8 +65,8 @@ function cookie(ctx, userId) {
   run('DELETE FROM sessions WHERE expires<?', Date.now());
   if (ctx.user) run('DELETE FROM sessions WHERE token=?', ctx.user.session_token);
   if (userId) run('INSERT INTO sessions VALUES (?,?,?)', digest(token), userId, Date.now() + sixHours);
-  ctx.res.setHeader('Set-Cookie', 'roamly=' + (userId ? token : '') + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' +
-    (userId ? sixHours / 1000 : 0) + (process.env.ROAMLY_SECURE_COOKIES === '1' ? '; Secure' : ''));
+  ctx.res.setHeader('Set-Cookie', sessionCookie + '=' + (userId ? token : '') + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' +
+    (userId ? sixHours / 1000 : 0) + (secureCookies ? '; Secure' : ''));
 }
 function signed(ctx) {
   if (!ctx.user) fail(401, 'Sign in to continue.');
@@ -923,23 +932,26 @@ const server = createServer(async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy','geolocation=(self)');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  res.setHeader('X-Frame-Options','DENY');
+  if (production) res.setHeader('Strict-Transport-Security','max-age=31536000');
+  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   try {
     const url = new URL(req.url,'http://localhost');
     if (url.pathname.startsWith('/api/')) {
       const endpoint = routes.find(item => req.method === item.method && item.pattern.test(url.pathname));
       if (!endpoint) fail(404,'Endpoint not found.');
-      const ctx = { req,res,url,user:session(req),ids:Object.fromEntries(Object.entries(endpoint.pattern.exec(url.pathname).groups || {}).map(([key,value]) => [key,Number(value)])) };
+      const ctx = { req,res,url,ids:Object.fromEntries(Object.entries(endpoint.pattern.exec(url.pathname).groups || {}).map(([key,value]) => [key,Number(value)])) };
       if (req.method !== 'GET') {
-        const origin = process.env.ROAMLY_ORIGIN || ((process.env.ROAMLY_SECURE_COOKIES === '1' ? 'https://' : 'http://') + req.headers.host);
+        const origin = configuredOrigin || ((secureCookies ? 'https://' : 'http://') + req.headers.host);
         const requestOrigin = req.headers.origin;
-        if (requestOrigin === 'null' || req.headers['sec-fetch-site'] === 'cross-site' ||
-            (requestOrigin && requestOrigin !== origin && (process.env.ROAMLY_ORIGIN || req.headers['sec-fetch-site'] !== 'same-origin'))) {
+        const fetchSite = req.headers['sec-fetch-site'];
+        if (fetchSite === 'cross-site' || fetchSite === 'same-site' ||
+            (requestOrigin !== undefined && requestOrigin !== origin)) {
           fail(403,'This request must come from Roamly.');
         }
         ctx.body = await readBody(req,url.pathname === '/api/trails/corridor' ? 360000 : undefined);
-        ctx.user = session(req);
       }
+      ctx.user = session(req);
       return json(res,200,await endpoint.action(ctx));
     }
     if (!['GET','HEAD'].includes(req.method)) fail(405,'Method not allowed.');
