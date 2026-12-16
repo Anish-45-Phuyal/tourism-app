@@ -624,21 +624,42 @@ route('GET','/api/admin', ctx => {
   const accountQuery = str(ctx.url.searchParams.get('accountQuery'),200);
   const accountStatus = str(ctx.url.searchParams.get('accountStatus'),20);
   const accountRole = str(ctx.url.searchParams.get('accountRole'),20);
+  const filter = key => str(ctx.url.searchParams.get(key),120);
+  const listingState = filter('listingState');
+  const listingVerified = filter('listingVerified');
+  const accountVerified = filter('accountVerified');
+  const paymentId = filter('paymentId');
+  const paymentState = filter('paymentState');
+  const paymentKind = filter('paymentKind');
+  const auditQuery = filter('auditQuery');
+  const auditSince = filter('auditSince');
+  const caseId = filter('caseId');
   const queue = all(`SELECT q.*,u.name actor FROM queue q LEFT JOIN users u ON u.id=q.user_id
-    WHERE q.kind IN (${queuePermissions[user.role].map(() => '?').join(',')}) ORDER BY q.state='pending' DESC,q.id DESC LIMIT 200`, ...queuePermissions[user.role]);
+    WHERE q.kind IN (${queuePermissions[user.role].map(() => '?').join(',')}) AND (?='' OR CAST(q.id AS TEXT)=?)
+    ORDER BY q.state='pending' DESC,q.id DESC LIMIT 200`, ...queuePermissions[user.role],caseId,caseId);
   const finance = showAll || user.role === 'finance';
   const transactions = finance ? all(`SELECT id,kind,amount,currency,state,provider,booking_id,created,discount,platform_fee
-    FROM payments WHERE created>=? ORDER BY id DESC LIMIT 200`, since) : [];
+    FROM payments WHERE created>=? AND (?='' OR CAST(id AS TEXT)=?) AND (?='' OR state=?) AND (?='' OR kind=?)
+    ORDER BY id DESC LIMIT 200`, since,paymentId,paymentId,paymentState,paymentState,paymentKind,paymentKind) : [];
   return {
     role: user.role, queue, transactions,
+    failedPayments: finance ? get("SELECT count(*) c FROM payments WHERE state='failed' AND created>=?",since).c : 0,
+    migrations: showAll ? all('SELECT name FROM migrations ORDER BY name DESC').map(item => item.name) : [],
     listings: (showAll || user.role === 'moderator') ? all(`SELECT id,name,city,category,state,sponsored,description,address,price,photo,lat,lon,opens,closes,
       verified_at,demo,district_guide FROM places WHERE (?='' OR city=?) AND (?='' OR category=?) AND updated>=?
-      AND (?='' OR instr(lower(name),lower(?))>0 OR CAST(id AS TEXT)=?) ORDER BY id DESC LIMIT 250`, city,city,category,category,since,query,query,query) : [],
+      AND (?='' OR instr(lower(name),lower(?))>0 OR CAST(id AS TEXT)=?)
+      AND (?='' OR state=?) AND (?='' OR (verified_at IS NOT NULL)=CAST(? AS INTEGER))
+      ORDER BY id DESC LIMIT 250`, city,city,category,category,since,query,query,query,
+      listingState,listingState,listingVerified,listingVerified) : [],
     users: showAll ? all(`SELECT id,name,email,role,status,created,verified_at FROM users
       WHERE (?='' OR instr(lower(name),lower(?))>0 OR instr(lower(email),lower(?))>0 OR CAST(id AS TEXT)=?)
-      AND (?='' OR status=?) AND (?='' OR role=?) ORDER BY id DESC LIMIT 200`,
-    accountQuery,accountQuery,accountQuery,accountQuery,accountStatus,accountStatus,accountRole,accountRole) : [],
-    audit: showAll ? all('SELECT a.*,u.email FROM audit a JOIN users u ON u.id=a.actor ORDER BY a.id DESC LIMIT 300') : [],
+      AND (?='' OR status=?) AND (?='' OR role=?) AND (?='' OR (verified_at IS NOT NULL)=CAST(? AS INTEGER))
+      ORDER BY id DESC LIMIT 200`,
+    accountQuery,accountQuery,accountQuery,accountQuery,accountStatus,accountStatus,accountRole,accountRole,
+    accountVerified,accountVerified) : [],
+    audit: showAll ? all(`SELECT a.*,u.email FROM audit a JOIN users u ON u.id=a.actor WHERE a.created>=?
+      AND (?='' OR instr(lower(u.email || ' ' || a.action || ' ' || a.target || ' ' || a.reason),lower(?))>0)
+      ORDER BY a.id DESC LIMIT 300`,auditSince,auditQuery,auditQuery) : [],
     coverage: showAll ? all(`SELECT city,query,count(*) searches,sum(results=0) zero_results FROM activity
       WHERE kind='search' AND (?='' OR city=?) AND created>=? GROUP BY city,query ORDER BY zero_results DESC,searches DESC LIMIT 100`, city,city,since) : [],
     settings: showAll ? { ...Object.fromEntries(all('SELECT * FROM settings').map(item => [item.key,item.value])),

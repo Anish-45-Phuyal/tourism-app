@@ -128,6 +128,28 @@ test('owner provisions place admin access without exposing user administration',
   assert.ok((await request('/session',200,undefined,staff)).result.user.verified_at);
   await request(placePath,200,verify,staff);
   assert.ok((await request('/places/' + place,200)).result.verified_at);
+  const adminFilters = await request('/admin?listingVerified=1&listingState=published&accountVerified=1&caseId=' + claim,
+    200,undefined,owner);
+  assert.ok(adminFilters.result.listings.some(item => item.id === place));
+  assert.deepEqual(adminFilters.result.users.map(item => item.id),[account.id]);
+  assert.deepEqual(adminFilters.result.queue.map(item => item.id),[claim]);
+  assert.ok(adminFilters.result.migrations.includes('013-food-catalog.js'));
+  const paymentId = run(`INSERT INTO payments (user_id,kind,amount,state,provider,reference)
+    VALUES (?,'promotion',100,'failed','sandbox','test-admin-filter')`,customer).lastInsertRowid;
+  const paymentFilter = (await request('/admin?paymentId=' + paymentId + '&paymentKind=promotion&paymentState=failed',
+    200,undefined,owner)).result;
+  assert.deepEqual(paymentFilter.transactions.map(item => item.id),[paymentId]);
+  assert.equal(paymentFilter.failedPayments,1);
+  const mismatchedPayment = (await request('/admin?paymentId=' + paymentId + '&paymentState=succeeded',
+    200,undefined,owner)).result;
+  assert.deepEqual(mismatchedPayment.transactions,[]);
+  assert.equal(mismatchedPayment.failedPayments,1);
+  const searchedAudit = await request('/admin?auditQuery=Checked%20supporting%20records',200,undefined,owner);
+  assert.ok(searchedAudit.result.audit.length > 0);
+  assert.ok(searchedAudit.result.audit.every(item => item.reason === 'Checked supporting records'));
+  const restricted = await request('/admin?caseId=' + claim + '&auditQuery=Checked',200,undefined,staff);
+  assert.deepEqual(restricted.result.audit,[]);
+  assert.deepEqual(restricted.result.migrations,[]);
   run("UPDATE places SET address='New address' WHERE id=?",place);
   assert.equal((await request('/places/' + place,200)).result.verified_at,null);
   const logout = await request('/logout',200,{},staff);

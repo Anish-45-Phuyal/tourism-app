@@ -4,11 +4,17 @@ import {
 } from './app.js';
 
 const admins = [['attention','Attention'],['listings','Listings'],['people','Users & access'],['transactions','Transactions'],['coverage','Coverage'],['settings','Settings'],['catalog','Catalog & content'],['audit','Audit history']];
+admins.push(['migrations','Database updates']);
 const businessSections = [['portfolio','Listings'],['reservations','Reservations'],['business-payments','Payments'],['team','Team']];
 let selectedBusiness;
 let filters = {};
 let peopleFilters = {};
 let focusPeople = false;
+let operationsFilters = {};
+let focusOperations = '';
+const verificationOptions = [['','Any verification status'],['1','Verified'],['0','Not verified']];
+const filterForm = (id,fields,label) => '<form class="form" id="' + id + '" data-admin-filter><div class="form-grid">' +
+  fields + '</div><div><button class="primary">' + label + '</button></div></form>';
 const panel = (id,title,body) => '<section class="panel stack" id="' + id + '"><h2>' + esc(title) + '</h2>' + body + '</section>';
 const status = value => '<span class="badge ' + (['pending','review','changes'].includes(value) ? 'amber' : '') + '">' + esc(stateLabel(value)) + '</span>';
 const empty = message => '<p class="muted">' + esc(message) + '</p>';
@@ -273,7 +279,11 @@ function queueSection(items) {
 function adminListings(data) {
   return '<form class="form filter-panel"><div class="form-grid">' + input('Place name or ID','q','search',filters.q) + input('City','city','text',filters.city) +
     select('Category','category',[['','All categories'],...state.session.categories.map(item => [item[0],item[1]])],filters.category) +
-    input('Updated since','since','date',filters.since) + '</div><div class="actions"><button class="primary">Apply filters</button>' +
+    input('Updated since','since','date',filters.since) +
+    select('Listing state','listingState',[['','All states'],['draft','Draft'],['review','In review'],
+      ['published','Published'],['changes','Changes requested'],['suspended','Suspended'],['archived','Archived']],filters.listingState) +
+    select('Listing verification','listingVerified',verificationOptions,filters.listingVerified) +
+    '</div><div class="actions"><button class="primary">Apply filters</button>' +
     (data.role === 'admin' ? button('Create listing','admin-create') : '') + '</div></form>' +
     (data.listings.length ? table(['Listing','City','Category','State','Actions'],data.listings.map(place => [
       esc(place.name) + (place.sponsored ? ' · Sponsored' : '') + (place.verified_at ? ' &middot; Verified place' : ''),esc(place.city),esc(category(place.category)),status(place.state),
@@ -285,7 +295,7 @@ function adminListings(data) {
     ])) : empty('No listings match.'));
 }
 export async function adminPage(current) {
-  const query = new URLSearchParams({...filters,...peopleFilters});
+  const query = new URLSearchParams({...filters,...peopleFilters,...operationsFilters});
   const data = await api('/admin?' + query);
   if (!current()) return;
   const full = data.role === 'admin';
@@ -294,18 +304,19 @@ export async function adminPage(current) {
   const sections = admins.filter(([key]) => full || key === 'attention' ||
     (key === 'listings' && showListings) || (key === 'transactions' && showTransactions));
   const metrics = data.metrics;
-  const failed = data.transactions.filter(item => item.state === 'failed');
   main.innerHTML = dashboard('Command Center',sections,
     (full ? '<div class="metrics">' + [['Active accounts',metrics.users],['Published places',metrics.places],['Confirmed bookings',metrics.bookings],
       ['Sandbox payment volume',money(metrics.sandboxVolume)],['Sandbox fees',money(metrics.sandboxFees)],['Cities covered',metrics.cities]].map(([label,value]) =>
       '<div class="metric"><span>' + esc(label) + '</span><strong>' + esc(value) + '</strong></div>').join('') + '</div>' : '') +
-    panel('attention','Needs attention',(failed.length ? '<p class="badge amber">' + failed.length + ' failed payments · see Transactions</p>' : '') + queueSection(data.queue)) +
+    panel('attention','Needs attention',(data.failedPayments ? '<p class="badge amber">' + data.failedPayments + ' failed payments · see Transactions</p>' : '') +
+      filterForm('case-lookup',input('Case ID','caseId','search',operationsFilters.caseId),'Find case') + queueSection(data.queue)) +
     (showListings ? panel('listings','Listings & ownership',adminListings(data)) : '') +
     (full ? panel('people','Users & access','<form class="form" id="people-filters"><div class="form-grid">' +
       input('Name, email, or account ID','accountQuery','search',peopleFilters.accountQuery) +
       select('Account status','accountStatus',[['','All statuses'],['active','Active'],['suspended','Suspended']],peopleFilters.accountStatus) +
       select('Platform role','accountRole',[['','All roles'],...['admin','traveler','moderator','support','finance'].map(role =>
         [role,roleLabel(role)])],peopleFilters.accountRole) +
+      select('Account verification','accountVerified',verificationOptions,peopleFilters.accountVerified) +
       '</div><div><button class="primary">Find accounts</button></div></form>' +
       '<p class="fine" role="status">' + (data.users.length === 200 ? 'Showing up to 200 newest matches. Narrow your search for older matches.' :
         data.users.length + ' matching accounts') + '</p>' +
@@ -315,7 +326,11 @@ export async function adminPage(current) {
       button('Inspect account','account-' + user.id) + (user.role !== 'admin' ? button('Change access','user-' + user.id) : '') +
       (user.role !== 'admin' && (user.status === 'active' || user.verified_at) ?
         button(user.verified_at ? 'Revoke verification' : 'Verify account','verify-user-' + user.id) : '') + '</div></div>').join('') + '</div>') : '') +
-    (showTransactions ? panel('transactions','Transactions','<div>' + button('Export CSV','export') + '</div>' +
+    (showTransactions ? panel('transactions','Transactions',
+      filterForm('payment-filters',input('Transaction ID','paymentId','search',operationsFilters.paymentId) +
+        select('Payment state','paymentState',[['','All states'],['pending','Pending'],['succeeded','Succeeded'],['failed','Failed'],['refunded','Refunded']],operationsFilters.paymentState) +
+        select('Payment flow','paymentKind',[['','All flows'],['booking','Booking'],['subscription','Subscription'],['promotion','Promotion']],operationsFilters.paymentKind),
+        'Find transactions') + '<div>' + button('Export shown transactions','export') + '</div>' +
       (data.transactions.length ? table(['ID','Flow','Amount','Discount','Sandbox fee','State','Provider','Date','Actions'],data.transactions.map(payment => [
         payment.id,esc(payment.kind),money(payment.amount),money(payment.discount),money(payment.platform_fee),status(payment.state),esc(payment.provider),esc(date(payment.created)),
         full && payment.state === 'succeeded' ? button('Refund','refund-' + payment.id) : ''
@@ -344,10 +359,14 @@ export async function adminPage(current) {
         textarea('Location onboarding','onboarding',data.settings.onboarding) + textarea('Help content','help',data.settings.help) +
         textarea('Business approval notification','businessApprovalMessage',data.settings.businessApprovalMessage) +
         reasonField() + formResult() + '<div><button class="primary">Save catalog and content</button></div></form>') +
-      panel('audit','Audit history','<input id="audit-search" class="standalone-input" aria-label="Search audit history" type="search" placeholder="Search actor, action, record, or reason">' +
-        '<div id="audit-rows">' + (data.audit.length ? data.audit.map(item => '<div class="dash-card" data-entry="' + esc(item.email + ' ' + item.action + ' ' + item.target + ' ' + item.reason) +
-        '"><strong>' + esc(item.action) + ' · ' + esc(item.target) + '</strong><p>' + esc(item.reason) + '</p><p class="fine">' + esc(item.email + ' · ' + date(item.created)) + '</p></div>').join('') :
-        empty('No sensitive actions recorded.')) + '</div>') : ''));
+      panel('audit','Audit history',filterForm('audit-filters',
+        input('Actor, action, record, or reason','auditQuery','search',operationsFilters.auditQuery) +
+        input('Recorded since','auditSince','date',operationsFilters.auditSince),'Find audit events') +
+        (data.audit.length ? data.audit.map(item => '<div class="dash-card"><strong>' + esc(item.action) + ' · ' + esc(item.target) +
+        '</strong><p>' + esc(item.reason) + '</p><p class="fine">' + esc(item.email + ' · ' + date(item.created)) + '</p></div>').join('') :
+        empty('No matching audit events.'))) +
+      panel('migrations','Database updates','<details><summary>' + data.migrations.length + ' applied migrations</summary><ul>' +
+        data.migrations.map(name => '<li>' + esc(name) + '</li>').join('') + '</ul></details>') : ''));
   bindSections();
   const caseKind = main.querySelector('[name=caseKind]');
   const caseStatus = main.querySelector('[name=caseStatus]');
@@ -366,19 +385,17 @@ export async function adminPage(current) {
     caseKind.onchange = caseStatus.onchange = filterCases;
     filterCases();
   }
-  function filterRows(inputId,selector,key) {
-    const field = main.querySelector(inputId);
-    if (field) field.oninput = () => {
-      for (const row of main.querySelectorAll(selector)) row.hidden = !row.dataset[key].toLowerCase().includes(field.value.toLowerCase());
-    };
+  for (const node of main.querySelectorAll('[data-admin-filter]')) {
+    if (focusOperations === node.id) node.querySelector('input')?.focus();
+    form(node,values => { operationsFilters = {...operationsFilters,...values}; focusOperations = node.id; go('admin'); });
   }
+  focusOperations = '';
   const peopleForm = main.querySelector('#people-filters');
   if (focusPeople) {
     focusPeople = false;
     peopleForm?.elements.accountQuery.focus();
   }
   form(peopleForm,values => { peopleFilters = values; focusPeople = true; go('admin'); });
-  filterRows('#audit-search','[data-entry]','entry');
   form(main.querySelector('.filter-panel'),values => { filters = values; go('admin'); });
   for (const item of data.queue) {
     action(findAction(main,'evidence-' + item.id),async () => {
