@@ -1,6 +1,6 @@
 import { action, api, button, check, esc, findAction, input, locate, main, placeArtwork, select, state, toast } from './app.js';
 import { directionsUrl } from './distance.js';
-import { buildSuggestion, estimateLegs, planLegs, pocketTripCard, travelModes, tripTypes, visitMinutes } from './trip-model.js';
+import { buildSuggestion, buildTimeBudgetPlan, estimateLegs, planLegs, pocketTripCard, travelModes, tripTypes, visitMinutes } from './trip-model.js';
 
 const maxStops = 25;
 function readLocal(key,fallback) {
@@ -46,7 +46,10 @@ export async function tripPage(current) {
     '<section class="panel stack spacer"><h2>Choose a suggested plan</h2><form class="form" id="trip-suggest"><div class="form-grid">' +
     select('Trip style','type',tripTypes.map(([key,label]) => [key,label])) +
     select('District','district',state.session.districts.map(area => [area.district,area.district]).sort(([a],[b]) => a.localeCompare(b)),
-      state.area.district || 'Kathmandu') + '</div><div><button class="primary">Suggest stops</button></div></form>' +
+      state.area.district || 'Kathmandu') +
+    select('Time available','budget',[['','No time limit'],[60,'1 hour'],[120,'2 hours'],[180,'3 hours'],[240,'4 hours']]) +
+    select('Suggestion travel mode','suggestMode',travelModes.map(([key,label]) => [key,label]),prefs.mode) +
+    '</div><div><button class="primary">Suggest stops</button></div></form>' +
     '<div id="trip-suggestions" class="stack" aria-live="polite"></div></section>' +
     '<section class="panel stack spacer" id="trip-itinerary" aria-label="Itinerary"><p role="status">Loading your trip…</p></section>';
   const suggest = main.querySelector('#trip-suggest');
@@ -59,23 +62,35 @@ export async function tripPage(current) {
     const submit = event.submitter;
     submit.disabled = true;
     suggestions.textContent = 'Finding stops…';
-    const { type,district } = Object.fromEntries(new FormData(suggest));
+    const { type,district,budget,suggestMode:mode } = Object.fromEntries(new FormData(suggest));
     try {
       const places = await api('/nepal?' + new URLSearchParams({district}));
       if (!current()) return;
       const template = tripTypes.find(([key]) => key === type);
-      const picks = buildSuggestion(places,template,state.session.districts.find(area => area.district === district));
-      const preview = estimateLegs(planLegs(picks,null,false),prefs.mode);
+      const center = state.session.districts.find(area => area.district === district);
+      const loop = budget ? buildTimeBudgetPlan(places,template,center,mode,Number(budget)) : null;
+      if (budget && !loop) {
+        suggestions.textContent = 'No suggested loop fits this time budget. Try more time or a different trip style.';
+        return;
+      }
+      const picks = loop?.stops ?? buildSuggestion(places,template,center);
+      const preview = estimateLegs(planLegs(picks,null,false),mode);
       const travel = preview.reduce((sum,leg) => sum + (leg?.minutes ?? 0),0);
       const visits = picks.reduce((sum,stop) => sum + visitMinutes(stop),0);
-      const modeLabel = travelModes.find(([key]) => key === prefs.mode)[1].toLowerCase();
+      const modeLabel = travelModes.find(([key]) => key === mode)[1].toLowerCase();
       suggestions.innerHTML = picks.length ? '<h3>' + esc(template[1] + ' in ' + district) + '</h3>' +
-        '<p class="fine">' + (picks.length > 1 ? 'About ' + duration(travel) + ' ' + modeLabel + ' between stops &middot; ' : '') +
-        duration(visits) + ' at stops</p>' +
+        (loop ? '<p>' + duration(loop.total) + ' estimated for a ' + modeLabel + ' loop from and back to ' +
+          esc(center.name || district + ' district center') + ': ' + duration(loop.travel) + ' travel, ' +
+          duration(loop.visits) + ' visiting, ' + duration(loop.reserve) + ' buffer.</p>' +
+          '<p class="fine">Based on straight-line distances with extra travel time. Check mapped directions and opening hours before leaving.</p>' +
+          '<a class="text-link" href="' + esc(directionsUrl(center,center,mode,picks)) +
+          '" target="_blank" rel="noopener">Open loop in Google Maps</a>' :
+          '<p class="fine">' + (picks.length > 1 ? 'About ' + duration(travel) + ' ' + modeLabel + ' between stops &middot; ' : '') +
+          duration(visits) + ' at stops</p>') +
         '<ol class="trip-suggested">' + picks.map(place =>
           '<li><div class="trip-stop-overview">' + placeArtwork(place) + '<span><a class="text-link" href="#place/' + place.id + '">' + esc(place.name) + '</a>' +
           ' &middot; ' + (place.minutes ? duration(place.minutes) + ' visit' : 'Overnight stop') + '</span></div></li>').join('') + '</ol>' +
-        (picks.length < template[2].length ? '<p class="fine">Some categories have no listed stops near this plan.</p>' : '') +
+        (!loop && picks.length < template[2].length ? '<p class="fine">Some categories have no listed stops near this plan.</p>' : '') +
         '<div>' + button('Add suggested stops','use-suggestion') + '</div>' :
         '<p>No listed stops for this trip style in ' + esc(district) + '. Try another style or district.</p>';
       action(findAction(suggestions,'use-suggestion'),() => {

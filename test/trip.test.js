@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
-import { buildSuggestion, estimateLegs, planLegs, pocketTripCard, tripTypes, visitMinutes } from '../public/trip-model.js';
+import { buildSuggestion, buildTimeBudgetPlan, estimateLegs, planLegs, pocketTripCard, tripTypes, visitMinutes } from '../public/trip-model.js';
 import { routedJourney, routedLegs } from '../trip-routing.js';
 
 test('suggestions use distinct categories and omit guides and demo entries', () => {
@@ -27,6 +27,21 @@ test('day suggestions prefer a local cluster over a distant top result', () => {
     {id:4,category:'activities',lat:28.22,lon:83.97}
   ];
   assert.deepEqual(buildSuggestion(places,tripTypes[1],center).map(stop => stop.id),[2,4]);
+});
+
+test('time budget includes the trip back, a buffer, and excludes demo stops', () => {
+  const center = {lat:27,lon:85};
+  const places = [
+    {id:1,category:'visit',demo:true,...center},
+    {id:2,category:'visit',lat:27.001,lon:85},
+    {id:3,category:'food',lat:27.002,lon:85}
+  ];
+  assert.equal(buildTimeBudgetPlan(places,tripTypes[0],center,'walking',60),null);
+  const plan = buildTimeBudgetPlan(places,tripTypes[0],center,'walking',180);
+  assert.deepEqual(plan.stops.map(stop => stop.id).sort(),[2,3]);
+  assert.equal(plan.reserve,36);
+  assert.equal(plan.travel,11);
+  assert.equal(plan.total,167);
 });
 
 test('preserves itinerary order, estimates by mode, and supports a return leg', () => {

@@ -7,6 +7,8 @@ const admins = [['attention','Attention'],['listings','Listings'],['people','Use
 const businessSections = [['portfolio','Listings'],['reservations','Reservations'],['business-payments','Payments'],['team','Team']];
 let selectedBusiness;
 let filters = {};
+let peopleFilters = {};
+let focusPeople = false;
 const panel = (id,title,body) => '<section class="panel stack" id="' + id + '"><h2>' + esc(title) + '</h2>' + body + '</section>';
 const status = value => '<span class="badge ' + (['pending','review','changes'].includes(value) ? 'amber' : '') + '">' + esc(stateLabel(value)) + '</span>';
 const empty = message => '<p class="muted">' + esc(message) + '</p>';
@@ -283,7 +285,7 @@ function adminListings(data) {
     ])) : empty('No listings match.'));
 }
 export async function adminPage(current) {
-  const query = new URLSearchParams(filters);
+  const query = new URLSearchParams({...filters,...peopleFilters});
   const data = await api('/admin?' + query);
   if (!current()) return;
   const full = data.role === 'admin';
@@ -299,9 +301,16 @@ export async function adminPage(current) {
       '<div class="metric"><span>' + esc(label) + '</span><strong>' + esc(value) + '</strong></div>').join('') + '</div>' : '') +
     panel('attention','Needs attention',(failed.length ? '<p class="badge amber">' + failed.length + ' failed payments · see Transactions</p>' : '') + queueSection(data.queue)) +
     (showListings ? panel('listings','Listings & ownership',adminListings(data)) : '') +
-    (full ? panel('people','Users & access','<input id="people-search" class="standalone-input" type="search" aria-label="Search accounts" placeholder="Search name, email, or role">' +
-      '<div id="people-rows">' + data.users.map(user => '<div class="dash-card" data-person="' + esc(user.name + ' ' + user.email + ' ' + roleLabel(user.role)) +
-      '"><strong>' + esc(user.name) + '</strong><p>' + esc(user.email + ' · ' + roleLabel(user.role) + ' · ' + user.status) +
+    (full ? panel('people','Users & access','<form class="form" id="people-filters"><div class="form-grid">' +
+      input('Name, email, or account ID','accountQuery','search',peopleFilters.accountQuery) +
+      select('Account status','accountStatus',[['','All statuses'],['active','Active'],['suspended','Suspended']],peopleFilters.accountStatus) +
+      select('Platform role','accountRole',[['','All roles'],...['admin','traveler','moderator','support','finance'].map(role =>
+        [role,roleLabel(role)])],peopleFilters.accountRole) +
+      '</div><div><button class="primary">Find accounts</button></div></form>' +
+      '<p class="fine" role="status">' + (data.users.length === 200 ? 'Showing up to 200 newest matches. Narrow your search for older matches.' :
+        data.users.length + ' matching accounts') + '</p>' +
+      '<div id="people-rows">' + data.users.map(user => '<div class="dash-card"><strong>' + esc(user.name) +
+      '</strong><p>' + esc(user.email + ' · #' + user.id + ' · ' + roleLabel(user.role) + ' · ' + user.status) +
       (user.verified_at ? ' &middot; Verified account' : '') + '</p><div class="actions">' +
       button('Inspect account','account-' + user.id) + (user.role !== 'admin' ? button('Change access','user-' + user.id) : '') +
       (user.role !== 'admin' && (user.status === 'active' || user.verified_at) ?
@@ -363,7 +372,12 @@ export async function adminPage(current) {
       for (const row of main.querySelectorAll(selector)) row.hidden = !row.dataset[key].toLowerCase().includes(field.value.toLowerCase());
     };
   }
-  filterRows('#people-search','[data-person]','person');
+  const peopleForm = main.querySelector('#people-filters');
+  if (focusPeople) {
+    focusPeople = false;
+    peopleForm?.elements.accountQuery.focus();
+  }
+  form(peopleForm,values => { peopleFilters = values; focusPeople = true; go('admin'); });
   filterRows('#audit-search','[data-entry]','entry');
   form(main.querySelector('.filter-panel'),values => { filters = values; go('admin'); });
   for (const item of data.queue) {

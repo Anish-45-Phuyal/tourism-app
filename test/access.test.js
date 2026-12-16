@@ -104,6 +104,10 @@ test('owner provisions place admin access without exposing user administration',
   await request('/login',401,{email:'owner@example.test',password});
   await request('/login',401,{email:'owner@example.test',password,code:totp(secret)+'0'});
   const owner = (await request('/login',200,{email:'owner@example.test',password,code:totp(secret)})).cookie;
+  const matchingUsers = (await request('/admin?accountQuery=' + account.id + '&accountStatus=active&accountRole=traveler',
+    200,undefined,owner)).result.users;
+  assert.deepEqual(matchingUsers.map(user => user.id),[account.id]);
+  assert.deepEqual((await request('/admin?accountQuery=staff&accountStatus=suspended',200,undefined,owner)).result.users,[]);
   const stale = run("INSERT INTO queue (kind,user_id,target,detail) VALUES ('listing',?,?,?)",account.id,place,'Stale listing review').lastInsertRowid;
   await request('/admin/queue/' + stale,409,{decision:'approved',reason:verify.reason},owner);
   await request('/admin/queue/' + stale,200,{decision:'dismissed',reason:verify.reason},owner);
@@ -118,6 +122,7 @@ test('owner provisions place admin access without exposing user administration',
   const dashboard = (await request('/admin?q=' + place,200,undefined,staff)).result;
   assert.equal(dashboard.listings[0].id,place);
   assert.deepEqual(dashboard.users,[]);
+  assert.deepEqual((await request('/admin?accountQuery=owner',200,undefined,staff)).result.users,[]);
   await request(userPath + '/verification',403,verify,staff);
   await request(userPath + '/verification',200,{...verify,code:totp(secret)},owner);
   assert.ok((await request('/session',200,undefined,staff)).result.user.verified_at);

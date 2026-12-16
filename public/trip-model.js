@@ -48,6 +48,31 @@ export function buildSuggestion(places, type, center) {
   });
 }
 
+export function buildTimeBudgetPlan(places, type, center, mode, budget) {
+  const reserve = Math.ceil(budget * 0.2);
+  const candidates = type[2].filter(([,minutes]) => minutes > 0).flatMap(([category,minutes]) =>
+    places.filter(place => place.category === category && !place.demo && !place.district_guide &&
+      Number.isFinite(place.lat) && Number.isFinite(place.lon) &&
+      !(category === 'activities' && /\b(bar|grill|restaurant|pub)\b/i.test(place.name)))
+      .map(place => ({...place,minutes,fromCenter:distance(center.lat,center.lon,place)}))
+      .sort((a,b) => a.fromCenter - b.fromCenter).slice(0,8));
+  let best = null;
+  for (const first of candidates) {
+    const options = [[first],...candidates.filter(second => second.category !== first.category).map(second => [first,second])];
+    for (const stops of options) {
+      const legs = estimateLegs(planLegs(stops,center,true),mode);
+      const travel = Math.ceil(legs.reduce((sum,leg) => sum + leg.minutes,0) * 1.5);
+      const visits = stops.reduce((sum,stop) => sum + stop.minutes,0);
+      const total = travel + visits + reserve;
+      if (total <= budget && (!best || stops.length > best.stops.length ||
+          (stops.length === best.stops.length && total < best.total))) {
+        best = {stops,travel,visits,reserve,total};
+      }
+    }
+  }
+  return best;
+}
+
 export function planLegs(stops, origin, roundTrip) {
   if (!stops.length) return [];
   const legs = stops.map((stop,index) => ({ from:index ? stops[index-1] : origin,to:stop }));
